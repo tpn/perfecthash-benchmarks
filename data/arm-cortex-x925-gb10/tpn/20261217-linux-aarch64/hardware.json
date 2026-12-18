@@ -1,0 +1,16 @@
+{
+  "platform_slug": "arm-cortex-x925-gb10",
+  "cpu_model": "ARM Cortex-X925 (DGX Spark GB10)",
+  "microarchitecture": "ARMv9.2 Cortex-X925 P-core",
+  "os": "Linux",
+  "arch": "aarch64",
+  "logical_cpus": 20,
+  "physical_cpus": 20,
+  "performance_cores": 10,
+  "efficiency_cores": 10,
+  "l1d_cache_bytes": 65536,
+  "l2_cache_bytes": 2097152,
+  "l3_cache_bytes": 16777216,
+  "max_clock_mhz": 3900.0,
+  "page_size_bytes": 4096
+}

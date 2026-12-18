@@ -1,0 +1,14 @@
+{
+  "platform_slug": "arm-cortex-a76-bcm2712",
+  "cpu_model": "Broadcom BCM2712 (ARM Cortex-A76, Pi 5)",
+  "microarchitecture": "ARMv8.2 Cortex-A76",
+  "os": "Linux",
+  "arch": "aarch64",
+  "logical_cpus": 4,
+  "physical_cpus": 4,
+  "l1d_cache_bytes": 65536,
+  "l2_cache_bytes": 524288,
+  "l3_cache_bytes": 2097152,
+  "max_clock_mhz": 2400.0,
+  "page_size_bytes": 16384
+}

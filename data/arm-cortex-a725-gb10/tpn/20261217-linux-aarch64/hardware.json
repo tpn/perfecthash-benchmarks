@@ -1,0 +1,16 @@
+{
+  "platform_slug": "arm-cortex-a725-gb10",
+  "cpu_model": "ARM Cortex-A725 (DGX Spark GB10)",
+  "microarchitecture": "ARMv9.2 Cortex-A725 E-core",
+  "os": "Linux",
+  "arch": "aarch64",
+  "logical_cpus": 20,
+  "physical_cpus": 20,
+  "performance_cores": 10,
+  "efficiency_cores": 10,
+  "l1d_cache_bytes": 65536,
+  "l2_cache_bytes": 524288,
+  "l3_cache_bytes": 8388608,
+  "max_clock_mhz": 2800.0,
+  "page_size_bytes": 4096
+}
