@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "perfecthash_source": {
+    "repo_url": "https://github.com/tpn/perfecthash.git",
+    "requested_ref": "7481eea259da69a99d1c79136a0c17fc491a28fa",
+    "git_commit": "7481eea259da69a99d1c79136a0c17fc491a28fa",
+    "git_short_commit": "7481eea2",
+    "applied_patches": [
+      {
+        "file": "harness/patches/rawdog-6hash-simd.patch",
+        "sha256": "30f2456cd0b758f988634d5e732030ea65e9d385da92237fcdd11c4f190f4ea5"
+      }
+    ]
+  },
+  "benchmarks_repo_commit": "4e6199bbd2b9aa09bf69e3f1550bed1c442de6dd",
+  "compilers_and_tools": {
+    "c_compiler": "clang version 21.1.8",
+    "cxx_compiler": "clang version 21.1.8",
+    "rust_compiler": null,
+    "cmake": "cmake version 3.31 (Visual Studio 18/2022)",
+    "ninja": "1.12",
+    "llvm_mcjit_version": "21.1.8",
+    "llvm_mcjit_enabled": true,
+    "python": "Python 3.14.2 (MSC v.1944 64 bit AMD64)"
+  },
+  "cmake_configuration": {
+    "configure_cmd": [
+      "cmake",
+      "-G",
+      "Ninja",
+      "-S",
+      "<ph_src>",
+      "-B",
+      "<ph_build>",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_C_COMPILER=cl",
+      "-DCMAKE_CXX_COMPILER=cl",
+      "-DPERFECTHASH_BUILD_EXES=OFF",
+      "-DPERFECTHASH_USE_CUDA=OFF",
+      "-DPERFECTHASH_STATIC_LLVM=OFF",
+      "-DPERFECTHASH_ENABLE_LLVM=ON",
+      "-DPERFECTHASH_ENABLE_NATIVE_ARCH=OFF",
+      "-DPERFECTHASH_ENABLE_TESTS=OFF"
+    ],
+    "build_cmd": [
+      "cmake",
+      "--build",
+      "<ph_build>",
+      "--config",
+      "Release",
+      "--parallel",
+      "6",
+      "--target",
+      "PerfectHashOnline",
+      "extra",
+      "online"
+    ]
+  },
+  "aot_compilations": {
+    "C": {
+      "file": "liblookup.dll",
+      "compiler": "clang version 21.1.8",
+      "cmd": [
+        "clang",
+        "-std=c11",
+        "-O3",
+        "-march=native",
+        "-shared",
+        "-I",
+        "<tmp>",
+        "<harness_aot>/lookup.c",
+        "-o",
+        "<aot_build>/liblookup.dll"
+      ],
+      "compile_unit_us": 1074900.1
+    },
+    "Native": {
+      "file": "cpp-native.exe",
+      "compiler": "clang version 21.1.8",
+      "cmd": [
+        "clang++",
+        "-std=c++17",
+        "-O3",
+        "-march=native",
+        "-I",
+        "<tmp>",
+        "-I",
+        "<fixtures>",
+        "<harness_aot>/driver.cpp",
+        "-o",
+        "<aot_build>/cpp-native.exe"
+      ],
+      "compile_unit_us": 3169527.4
+    },
+    "Portable": {
+      "file": "cpp-portable.exe",
+      "compiler": "clang version 21.1.8",
+      "cmd": [
+        "clang++",
+        "-std=c++17",
+        "-O3",
+        "-DAOT_PORTABLE",
+        "-I",
+        "<tmp>",
+        "-I",
+        "<fixtures>",
+        "<harness_aot>/driver.cpp",
+        "-o",
+        "<aot_build>/cpp-portable.exe"
+      ],
+      "compile_unit_us": 1876577.4
+    },
+    "ScalarStore": {
+      "file": "cpp-scalarstore.exe",
+      "compiler": "clang version 21.1.8",
+      "cmd": [
+        "clang++",
+        "-std=c++17",
+        "-O3",
+        "-march=native",
+        "-DAOT_SCALAR_STORE",
+        "-fno-tree-vectorize",
+        "-fno-tree-slp-vectorize",
+        "-I",
+        "<tmp>",
+        "-I",
+        "<fixtures>",
+        "<harness_aot>/driver.cpp",
+        "-o",
+        "<aot_build>/cpp-scalarstore.exe"
+      ],
+      "compile_unit_us": 2050191.5
+    }
+  },
+  "benchmark_invocations": {
+    "cpu_pinning_prefix": [],
+    "affinity": "default",
+    "aot_stage_cmd": [
+      "python3",
+      "-B",
+      "<harness>/aot/run.py",
+      "<fixtures>",
+      "<aot_build>"
+    ],
+    "online_rawdog_stage_cmd": [
+      "<ph_build>/bin/online",
+      "<fixtures>",
+      "0",
+      "47",
+      "raw"
+    ],
+    "online_llvm_stage_cmd": [
+      "<ph_build>/bin/online",
+      "<fixtures>",
+      "0",
+      "47",
+      "llvm"
+    ],
+    "extra_stage_cmd": [
+      "<ph_build>/bin/extra",
+      "bench",
+      "<fixtures>"
+    ],
+    "online_api_parameters": {
+      "deterministic_rng_seed": "0x2021050819811025",
+      "max_concurrency": 1,
+      "create_flags_tested": {
+        "0x04": "ClassicPow2 16-bit (PH_ONLINE_JIT_CREATE_FLAG_NO_FILE_IO)",
+        "0x0C": "ClassicPow2 32-bit (NO_FILE_IO | 32BIT_ASSIGNED)",
+        "0x24": "BipartiteFastRange 16-bit (NO_FILE_IO | FASTRANGE/BIPARTITE)",
+        "0x2C": "BipartiteFastRange 32-bit (NO_FILE_IO | 32BIT_ASSIGNED | FASTRANGE/BIPARTITE)"
+      },
+      "compile_flags": "PH_ONLINE_JIT_COMPILE_FLAG_STRICT_VECTOR_WIDTH",
+      "vector_widths_tested": [
+        1,
+        4,
+        8,
+        16
+      ],
+      "timing_protocol": "1 warmup sample + 9 timed samples of 8 full passes per sample (248,128 queries/sample at N=31,016)"
+    }
+  }
+}

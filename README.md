@@ -9,15 +9,15 @@ Reproducible, bit-verified CPU lookup and Speed-of-Light (SOL) benchmarks + comm
 Got a MacBook / Mac Studio (`M1`, `M2`, `M3`, `M4`, `M5` — Air, Pro, Max, or Ultra), a Zen 4/5 or Raptor/Arrow Lake workstation, a Snapdragon X laptop, or an ARM64 server? Paste this single prompt into **Codex, Claude Code, Antigravity, Cursor, or Gemini CLI**:
 
 ```text
-Clone https://github.com/tpn/perfecthash-benchmarks, read AGENTS.md (and only the matching guide in agents/), install any missing prerequisites, run the PerfectHash benchmark suite on this machine, validate privacy/schema, and open a PR with my results under my GitHub username.
+Clone https://github.com/tpn/perfecthash-benchmarks, read AGENTS.md (and only the matching guide in agents/), install any missing prerequisites, run the PerfectHash low-latency benchmark suite on this machine, validate privacy/schema, and open a PR submitting the results under this machine's authenticated GitHub username (from `gh api user -q .login`, asking the user if `gh` is not logged in).
 ```
 
-Or run manually from a terminal once `cmake`, a C/C++ compiler, and `python3` (plus optional `ninja`, `rustc`, and `llvm`) are installed:
+Or run manually from a terminal once `cmake`, a C/C++ compiler, and `python3` (plus optional `ninja`, `rustc`, and `llvm`) are installed (`--github-user` auto-detects via `gh` CLI if omitted):
 
 ```bash
 git clone https://github.com/tpn/perfecthash-benchmarks.git
 cd perfecthash-benchmarks
-python3 scripts/run_benchmark.py --github-user <your-github-handle>
+python3 scripts/run_benchmark.py
 ```
 
 ---
@@ -35,21 +35,21 @@ An order-preserving `Chm01` perfect hash lookup (`Index(Key) = (Table[v1] + Tabl
 
 <!-- BEGIN LEADERBOARD -->
 
-### 1. Fastest 31K Lookup Leaderboard (`128 KiB` Table — AOT + Online JIT + SIMD `HashKeys`)
+### 1. Fastest 31K Lookup Leaderboard (`128 KiB` Table — Best Validated Run per Platform/OS)
 
-| Rank | CPU / Platform | OS (`Arch`) | Best Lookup (`ns/key`) | Throughput (`Gkeys/s`) | Winning Hash & Tier | Online JIT Best (`ns/key`) | SIMD `HashKeys` (`ns/key` · `Gk/s`) | Contributor |
-| :---: | :--- | :---: | :---: | :---: | :--- | :---: | :---: | :---: |
-| 1 | **[Intel Core i9-14900K](data/intel-core-i9-14900k/tpn/20261217-windows-x86_64)** | Windows (`x86_64`) | **`0.459`** | **`2.18`** | `MultiplyShiftR` (`AOT_CPP_Native_Scalar`) | `1.128` (85 µs) | `0.286` (`3.50`) | [@tpn](https://github.com/tpn) |
-| 2 | **[Apple M1](data/apple-m1/tpn/20261217-macos-arm64)** | macOS (`arm64`) | **`0.534`** | **`1.87`** | `MultiplyShiftRX` (`AOT_CPP_Native_Scalar`) | `0.536` (16 µs) | `0.237` (`4.22`) | [@tpn](https://github.com/tpn) |
-| 3 | **[ARM Cortex-X925 (DGX Spark GB10)](data/arm-cortex-x925-gb10/tpn/20261217-linux-aarch64)** | Linux (`aarch64`) | **`0.563`** | **`1.78`** | `MultiplyShiftRX` (`RawDog_SIMD`) | `0.563` (27 µs) | `0.166` (`6.01`) | [@tpn](https://github.com/tpn) |
-| 4 | **[NVIDIA Grace (ARM Neoverse-V2)](data/nvidia-grace-neoverse-v2/tpn/20261217-windows-arm64)** | Windows (`arm64`) | **`0.705`** | **`1.42`** | `MultiplyShiftRX` (`AOT_Rust_Inline`) | `0.742` (1148 µs) | `0.309` (`3.24`) | [@tpn](https://github.com/tpn) |
-| 5 | **[NVIDIA Grace (ARM Neoverse-V2)](data/nvidia-grace-neoverse-v2/tpn/20261217-wsl2-aarch64)** | WSL2 (`aarch64`) | **`0.709`** | **`1.41`** | `MultiplyShiftRX` (`AOT_CPP_Native_Scalar`) | `0.750` (91 µs) | `0.302` (`3.31`) | [@tpn](https://github.com/tpn) |
-| 6 | **[AMD Ryzen Threadripper PRO 7975WX](data/amd-threadripper-pro-7975wx/tpn/20261217-windows-x86_64)** | Windows (`x86_64`) | **`0.715`** | **`1.40`** | `MultiplyShiftR` (`AOT_CPP_Native_ScalarStore`) | `0.721` (979 µs) | `0.078` (`12.77`) | [@tpn](https://github.com/tpn) |
-| 7 | **[AMD Ryzen Threadripper PRO 7975WX](data/amd-threadripper-pro-7975wx/tpn/20261217-linux-x86_64)** | Linux (`x86_64`) | **`0.757`** | **`1.32`** | `Mulshrolate2RX` (`AOT_Rust_Inline`) | `0.773` (56 µs) | `0.085` (`11.83`) | [@tpn](https://github.com/tpn) |
-| 8 | **[Intel Xeon W-2275](data/intel-xeon-w-2275/tpn/20261217-linux-x86_64)** | Linux (`x86_64`) | **`0.831`** | **`1.20`** | `MultiplyShiftRX` (`AOT_CPP_Portable_Batch`) | `0.939` (28 µs) | `0.186` (`5.37`) | [@tpn](https://github.com/tpn) |
-| 9 | **[ARM Cortex-A725 (DGX Spark GB10)](data/arm-cortex-a725-gb10/tpn/20261217-linux-aarch64)** | Linux (`aarch64`) | **`1.219`** | **`0.82`** | `MultiplyXorShiftMultiplyRX` (`RawDog_SIMD`) | `1.219` (86 µs) | `0.475` (`2.11`) | [@tpn](https://github.com/tpn) |
-| 10 | **[Intel Xeon E5-2698 v4](data/intel-xeon-e5-2698-v4/tpn/20261217-linux-x86_64)** | Linux (`x86_64`) | **`1.592`** | **`0.63`** | `MultiplyShiftRX` (`AOT_CPP_Native_Scalar`) | `1.956` (54 µs) | `0.453` (`2.21`) | [@tpn](https://github.com/tpn) |
-| 11 | **[Broadcom BCM2712 (ARM Cortex-A76, Pi 5)](data/arm-cortex-a76-bcm2712/tpn/20261217-linux-aarch64)** | Linux (`aarch64`) | **`2.301`** | **`0.43`** | `MultiplyShiftRX` (`AOT_CPP_Portable_Scalar`) | — | — | [@tpn](https://github.com/tpn) |
+| Rank | CPU / Platform | OS (`Arch`) | Best (`ns/key`) | `Gkeys/s` | Winning Hash · Tier (`Compiler`) | Online JIT (`ns/key`) | SIMD `HashKeys` (`ns` · `Gk/s`) | `PerfectHash` SHA | By |
+| :---: | :--- | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :---: |
+| 1 | **[Intel Core i9-14900K](data/intel-core-i9-14900k/tpn/20261217-windows-x86_64-7481eea2)** | Windows (`x86_64`) | **`0.459`** | **`2.18`** | `MultiplyShiftR` · `AOT_CPP_Native_Scalar` (Clang 22.1.3) | `1.128` (85 µs) | `0.286` (`3.50`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
+| 2 | **[Apple M1](data/apple-m1/tpn/20261217-macos-arm64-7481eea2)** | macOS (`arm64`) | **`0.534`** | **`1.87`** | `MultiplyShiftRX` · `AOT_CPP_Native_Scalar` (AppleClang 17.0.0) | `0.536` (16 µs) | `0.237` (`4.22`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
+| 3 | **[ARM Cortex-X925 (DGX Spark GB10)](data/arm-cortex-x925-gb10/tpn/20261217-linux-aarch64-7481eea2)** | Linux (`aarch64`) | **`0.563`** | **`1.78`** | `MultiplyShiftRX` · `RawDog_SIMD` (RawDog JIT) | `0.563` (27 µs) | `0.166` (`6.01`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
+| 4 | **[NVIDIA Grace (ARM Neoverse-V2)](data/nvidia-grace-neoverse-v2/tpn/20261217-windows-arm64-7481eea2)** | Windows (`arm64`) | **`0.705`** | **`1.42`** | `MultiplyShiftRX` · `AOT_Rust_Inline` (rustc 1.100.0) | `0.742` (1148 µs) | `0.309` (`3.24`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
+| 5 | **[NVIDIA Grace (ARM Neoverse-V2)](data/nvidia-grace-neoverse-v2/tpn/20261217-wsl2-aarch64-7481eea2)** | WSL2 (`aarch64`) | **`0.709`** | **`1.41`** | `MultiplyShiftRX` · `AOT_CPP_Native_Scalar` (GCC 13.3.0) | `0.750` (91 µs) | `0.302` (`3.31`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
+| 6 | **[AMD Ryzen Threadripper PRO 7975WX](data/amd-threadripper-pro-7975wx/tpn/20261217-windows-x86_64-7481eea2)** | Windows (`x86_64`) | **`0.715`** | **`1.40`** | `MultiplyShiftR` · `AOT_CPP_Native_ScalarStore` (Clang 21.1.8) | `0.721` (979 µs) | `0.078` (`12.77`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
+| 7 | **[AMD Ryzen Threadripper PRO 7975WX](data/amd-threadripper-pro-7975wx/tpn/20261217-linux-x86_64-7481eea2)** | Linux (`x86_64`) | **`0.757`** | **`1.32`** | `Mulshrolate2RX` · `AOT_Rust_Inline` (rustc 1.101.0) | `0.773` (56 µs) | `0.085` (`11.83`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
+| 8 | **[Intel Xeon W-2275](data/intel-xeon-w-2275/tpn/20261217-linux-x86_64-7481eea2)** | Linux (`x86_64`) | **`0.831`** | **`1.20`** | `MultiplyShiftRX` · `AOT_CPP_Portable_Batch` (GCC 15.2.0) | `0.939` (28 µs) | `0.186` (`5.37`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
+| 9 | **[ARM Cortex-A725 (DGX Spark GB10)](data/arm-cortex-a725-gb10/tpn/20261217-linux-aarch64-7481eea2)** | Linux (`aarch64`) | **`1.219`** | **`0.82`** | `MultiplyXorShiftMultiplyRX` · `RawDog_SIMD` (RawDog JIT) | `1.219` (86 µs) | `0.475` (`2.11`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
+| 10 | **[Intel Xeon E5-2698 v4](data/intel-xeon-e5-2698-v4/tpn/20261217-linux-x86_64-7481eea2)** | Linux (`x86_64`) | **`1.592`** | **`0.63`** | `MultiplyShiftRX` · `AOT_CPP_Native_Scalar` (GCC 14.2.0) | `1.956` (54 µs) | `0.453` (`2.21`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
+| 11 | **[Broadcom BCM2712 (ARM Cortex-A76, Pi 5)](data/arm-cortex-a76-bcm2712/tpn/20261217-linux-aarch64-7481eea2)** | Linux (`aarch64`) | **`2.301`** | **`0.43`** | `MultiplyShiftRX` · `AOT_CPP_Portable_Scalar` (GCC 13.3.0) | — | — | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
 
 ### 2. All 6 Curated Hash Functions (`31K` Lookup, `ns/key` — Lower Is Faster)
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Trent Nelson
 # SPDX-License-Identifier: Apache-2.0
-"""Validate benchmark submission directories for schema integrity, oracle parity, and zero PII/private leaks."""
+"""Validate benchmark submission directories for schema, toolchain/flag provenance, oracle parity, and zero PII."""
 import argparse
 import csv
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -20,7 +21,6 @@ REQUIRED_RESULT_COLS = {
     "ns_per_key", "q1_ns_per_key", "q3_ns_per_key", "min_ns_per_key", "gkeys_per_s",
 }
 
-# Disallow accidental local filesystem user paths, private host FQDNs, or unannounced hardware tags.
 PII_PATTERNS = [
     (re.compile(r"/(?:Users|home)/(?!<user>\b)[A-Za-z0-9._-]+/"), "unsanitized Unix user home path"),
     (re.compile(r"[A-Za-z]:\\\\Users\\\\(?!<user>\b)[A-Za-z0-9._-]+\\\\", re.I), "unsanitized Windows user path"),
@@ -51,12 +51,13 @@ def validate_run_dir(run_dir: Path, manifest_sha: str) -> list[str]:
     if not GH_USER_RE.match(gh_user):
         errors.append(f"{run_dir}: invalid GitHub username {gh_user!r}")
     if not RUN_ID_RE.match(run_id):
-        errors.append(f"{run_dir}: invalid run directory {run_id!r} (expected e.g. 20261217-macos-arm64)")
+        errors.append(f"{run_dir}: invalid run directory {run_id!r} (expected e.g. 20261217-macos-arm64-7481eea2)")
 
     sub_path = run_dir / "submission.json"
     hw_path = run_dir / "hardware.json"
+    tc_path = run_dir / "toolchain.json"
     csv_path = run_dir / "results.csv"
-    for req in (sub_path, hw_path, csv_path):
+    for req in (sub_path, hw_path, tc_path, csv_path):
         if not req.is_file():
             errors.append(f"{run_dir}: missing required file {req.name}")
 
@@ -70,6 +71,7 @@ def validate_run_dir(run_dir: Path, manifest_sha: str) -> list[str]:
     try:
         sub = json.loads(sub_path.read_text())
         hw = json.loads(hw_path.read_text())
+        tc = json.loads(tc_path.read_text())
     except Exception as exc:
         return [f"{run_dir}: malformed JSON: {exc}"]
 
@@ -77,10 +79,22 @@ def validate_run_dir(run_dir: Path, manifest_sha: str) -> list[str]:
         errors.append(f"{sub_path}: platform_slug {sub.get('platform_slug')!r} != directory {slug!r}")
     if sub.get("github_user") != gh_user:
         errors.append(f"{sub_path}: github_user {sub.get('github_user')!r} != directory {gh_user!r}")
+    ph_sha = sub.get("perfecthash_commit", "")
+    if not isinstance(ph_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", ph_sha):
+        errors.append(f"{sub_path}: perfecthash_commit must be an exact 40-char lowercase git SHA (got {ph_sha!r})")
     if sub.get("manifest_sha256") != manifest_sha:
         errors.append(f"{sub_path}: manifest_sha256 mismatch ({sub.get('manifest_sha256')} != {manifest_sha})")
     if hw.get("platform_slug") != slug:
         errors.append(f"{hw_path}: platform_slug {hw.get('platform_slug')!r} != directory {slug!r}")
+
+    # Validate toolchain.json provenance & compilation flag capture
+    ph_src_meta = tc.get("perfecthash_source", {})
+    if ph_src_meta.get("git_commit") != ph_sha:
+        errors.append(f"{tc_path}: perfecthash_source.git_commit != submission.json perfecthash_commit")
+    if not tc.get("compilers_and_tools") or not tc.get("cmake_configuration") or not tc.get("benchmark_invocations"):
+        errors.append(f"{tc_path}: must record compilers_and_tools, cmake_configuration, and benchmark_invocations")
+    if "aot_compilations" not in tc or not isinstance(tc["aot_compilations"], dict):
+        errors.append(f"{tc_path}: missing aot_compilations dictionary")
 
     with csv_path.open(newline="") as fp:
         reader = csv.DictReader(fp)
@@ -111,26 +125,17 @@ def validate_run_dir(run_dir: Path, manifest_sha: str) -> list[str]:
 
 
 def discover_runs(data_root: Path) -> list[Path]:
-    runs = []
-    for sub in sorted(data_root.glob("*/*/*/submission.json")):
-        runs.append(sub.parent)
-    return runs
+    return [sub.parent for sub in sorted(data_root.glob("*/*/*/submission.json"))]
 
 
 def main() -> None:
-    import hashlib
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("paths", nargs="*", type=Path, help="Specific run directories to validate (default: all under data/)")
     parser.add_argument("--allow-empty", action="store_true", help="Succeed when data/ has zero submissions yet")
     args = parser.parse_args()
 
-    manifest_bytes = (ROOT / "harness/manifest/manifest.json").read_bytes()
-    manifest_sha = hashlib.sha256(manifest_bytes).hexdigest()
-
-    if args.paths:
-        runs = [p.resolve() for p in args.paths]
-    else:
-        runs = discover_runs(ROOT / "data")
+    manifest_sha = hashlib.sha256((ROOT / "harness/manifest/manifest.json").read_bytes()).hexdigest()
+    runs = [p.resolve() for p in args.paths] if args.paths else discover_runs(ROOT / "data")
 
     if not runs:
         if args.allow_empty:
@@ -148,7 +153,7 @@ def main() -> None:
             print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)
 
-    print(f"Validated {len(runs)} submission(s) cleanly: zero schema or privacy issues.")
+    print(f"Validated {len(runs)} submission(s) cleanly: schema, toolchain flags, git SHA, and privacy all verified.")
 
 
 if __name__ == "__main__":
