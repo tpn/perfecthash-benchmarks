@@ -39,19 +39,34 @@ An order-preserving `Chm01` perfect hash lookup (`Index(Key) = (Table[v1] + Tabl
 
 | Rank | CPU / Platform | OS (`Arch`) | Best Lookup (`ns/key`) | Throughput (`Gkeys/s`) | Winning Hash & Tier | Online JIT Best (`ns/key`) | SIMD `HashKeys` (`ns/key` · `Gk/s`) | Contributor |
 | :---: | :--- | :---: | :---: | :---: | :--- | :---: | :---: | :---: |
-| 1 | **[Apple M1](data/apple-m1/tpn/20261217-macos-arm64)** | macOS (`arm64`) | **`0.534`** | **`1.87`** | `MultiplyShiftRX` (`AOT_CPP_Native_Scalar`) | `0.536` (16 µs) | `0.237` (`4.22`) | [@tpn](https://github.com/tpn) |
+| 1 | **[Intel Core i9-14900K](data/intel-core-i9-14900k/tpn/20261217-windows-x86_64)** | Windows (`x86_64`) | **`0.459`** | **`2.18`** | `MultiplyShiftR` (`AOT_CPP_Native_Scalar`) | `1.128` (85 µs) | `0.286` (`3.50`) | [@tpn](https://github.com/tpn) |
+| 2 | **[Apple M1](data/apple-m1/tpn/20261217-macos-arm64)** | macOS (`arm64`) | **`0.534`** | **`1.87`** | `MultiplyShiftRX` (`AOT_CPP_Native_Scalar`) | `0.536` (16 µs) | `0.237` (`4.22`) | [@tpn](https://github.com/tpn) |
+| 3 | **[AMD Ryzen Threadripper PRO 7975WX](data/amd-threadripper-pro-7975wx/tpn/20261217-windows-x86_64)** | Windows (`x86_64`) | **`0.715`** | **`1.40`** | `MultiplyShiftR` (`AOT_CPP_Native_ScalarStore`) | `0.721` (979 µs) | `0.078` (`12.77`) | [@tpn](https://github.com/tpn) |
+| 4 | **[AMD Ryzen Threadripper PRO 7975WX](data/amd-threadripper-pro-7975wx/tpn/20261217-linux-x86_64)** | Linux (`x86_64`) | **`0.757`** | **`1.32`** | `Mulshrolate2RX` (`AOT_Rust_Inline`) | `0.773` (56 µs) | `0.085` (`11.83`) | [@tpn](https://github.com/tpn) |
+| 5 | **[Intel Xeon W-2275](data/intel-xeon-w-2275/tpn/20261217-linux-x86_64)** | Linux (`x86_64`) | **`0.831`** | **`1.20`** | `MultiplyShiftRX` (`AOT_CPP_Portable_Batch`) | `0.939` (28 µs) | `0.186` (`5.37`) | [@tpn](https://github.com/tpn) |
+| 6 | **[Intel Xeon E5-2698 v4](data/intel-xeon-e5-2698-v4/tpn/20261217-linux-x86_64)** | Linux (`x86_64`) | **`1.592`** | **`0.63`** | `MultiplyShiftRX` (`AOT_CPP_Native_Scalar`) | `1.956` (54 µs) | `0.453` (`2.21`) | [@tpn](https://github.com/tpn) |
 
 ### 2. All 6 Curated Hash Functions (`31K` Lookup, `ns/key` — Lower Is Faster)
 
 | CPU / Platform (`OS`) | `MSRX` | `MSR` | `XSMRX` | `M2RX` | `MXSMRX` | `M4RX` | `CompactPilot` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Intel Core i9-14900K** (Windows) | `0.546` | **`0.459`** | `0.762` | `0.788` | `0.719` | `0.741` | `3.378` |
 | **Apple M1** (macOS) | **`0.534`** | `0.535` | `0.614` | `0.578` | `0.631` | `0.683` | `2.856` |
+| **AMD Ryzen Threadripper PRO 7975WX** (Windows) | `0.720` | **`0.715`** | `0.731` | `0.733` | `0.745` | `0.783` | `1.385` |
+| **AMD Ryzen Threadripper PRO 7975WX** (Linux) | `0.772` | `0.788` | `0.804` | **`0.757`** | `0.805` | `0.799` | `1.503` |
+| **Intel Xeon W-2275** (Linux) | **`0.831`** | `0.832` | `0.991` | `0.975` | `1.136` | `1.077` | `2.533` |
+| **Intel Xeon E5-2698 v4** (Linux) | **`1.592`** | `1.598` | `2.020` | `1.762` | `2.390` | `2.082` | `4.883` |
 
 ### 3. Online `< 60 µs` JIT Only (`RawDog` SIMD / `LLVM` MCJIT, `ns/key`)
 
 | CPU / Platform (`OS`) | `MSRX` | `MSR` | `XSMRX` | `M2RX` | `MXSMRX` | `M4RX` | Warm Compile |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Apple M1** (macOS) | **`0.536`** | `0.588` | `0.614` | `0.631` | `0.669` | `0.683` | `16.4 µs` |
+| **AMD Ryzen Threadripper PRO 7975WX** (Windows) | **`0.721`** | `0.727` | `0.731` | `0.738` | `0.762` | `0.792` | `978.6 µs` |
+| **AMD Ryzen Threadripper PRO 7975WX** (Linux) | **`0.773`** | `0.788` | `0.804` | `0.783` | `0.808` | `0.815` | `56.2 µs` |
+| **Intel Xeon W-2275** (Linux) | **`0.939`** | `0.993` | `0.991` | `1.018` | `1.136` | `1.121` | `28.1 µs` |
+| **Intel Core i9-14900K** (Windows) | **`1.128`** | `1.264` | `1.235` | `1.308` | `1.280` | `1.304` | `85.4 µs` |
+| **Intel Xeon E5-2698 v4** (Linux) | **`1.956`** | `2.086` | `2.122` | `2.164` | `2.390` | `2.341` | `54.2 µs` |
 
 <!-- END LEADERBOARD -->
 

@@ -1,0 +1,14 @@
+{
+  "platform_slug": "intel-xeon-e5-2698-v4",
+  "cpu_model": "Intel Xeon E5-2698 v4",
+  "microarchitecture": "Intel Broadwell-EP (AVX2)",
+  "os": "Linux",
+  "arch": "x86_64",
+  "logical_cpus": 40,
+  "physical_cpus": 20,
+  "l1d_cache_bytes": 32768,
+  "l2_cache_bytes": 262144,
+  "l3_cache_bytes": 52428800,
+  "max_clock_mhz": 3600.0,
+  "page_size_bytes": 4096
+}
