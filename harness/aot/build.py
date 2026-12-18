@@ -24,7 +24,7 @@ GRAPHS = ("ClassicPow2", "BipartiteFastRange")
 
 def sanitize_arg(arg: str, replacements: list[tuple[str, str]]) -> str:
     out = str(arg)
-    for src, dst in replacements:
+    for src, dst in sorted(replacements, key=lambda kv: len(kv[0]), reverse=True):
         if src:
             out = out.replace(src, dst)
             out = out.replace(src.replace("\\", "/"), dst)

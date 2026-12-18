@@ -9,12 +9,13 @@ Read this guide before committing or pushing benchmark results.
 Every benchmark run lives under a deterministic 3-level path inside `data/`:
 
 ```text
-data/<platform-slug>/<github-username>/<YYYYMMDD-os-arch>/
-├── submission.json     # Canonical run metadata, pinned PerfectHash commit, & manifest SHA-256
+data/<platform-slug>/<github-username>/<YYYYMMDD-os-arch-ph_short8>/
+├── submission.json     # Canonical run metadata, exact 40-char PerfectHash git SHA, & manifest SHA-256
+├── toolchain.json      # Full compiler versions, CMake -D flags, target compile flags, AOT flags, & CLI invocations
 ├── hardware.json       # Sanitized CPU/OS/cache/core-count metadata (zero PII!)
 ├── results.csv         # Normalized per-case median, Q1, Q3, min ns/key & Gkeys/s
 └── raw/
-    ├── aot-build.json  # Compiler versions & whole-unit AOT compile timings (paths scrubbed)
+    ├── aot-build.json  # Compiler versions, exact flags, & whole-unit AOT compile timings (paths scrubbed)
     ├── aot.jsonl       # Raw 9-sample nanosecond arrays for C++17 / C11 / Rust AOT tiers
     ├── online.jsonl    # Raw 9-sample nanosecond arrays + cold/warm JIT us for RawDog & LLVM
     └── extra.jsonl     # Raw 9-sample nanosecond arrays for SIMD HashKeys & CompactPilot

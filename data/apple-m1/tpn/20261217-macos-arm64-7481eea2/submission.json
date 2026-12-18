@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "platform_slug": "apple-m1",
+  "cpu_display": "Apple M1",
+  "os": "macOS",
+  "arch": "arm64",
+  "affinity": "default",
+  "github_user": "tpn",
+  "submitted_utc": "2026-12-18T06:00:00Z",
+  "perfecthash_commit": "7481eea259da69a99d1c79136a0c17fc491a28fa",
+  "manifest_sha256": "1bcdaa36333f18030066b1d42563ec35312bfe5fc09238e5c34c66160b34f80f",
+  "measured_rows": 874,
+  "perfecthash_short_commit": "7481eea2",
+  "perfecthash_applied_patches": [
+    {
+      "file": "harness/patches/rawdog-6hash-simd.patch",
+      "sha256": "30f2456cd0b758f988634d5e732030ea65e9d385da92237fcdd11c4f190f4ea5"
+    }
+  ],
+  "benchmarks_repo_commit": "4e6199bbd2b9aa09bf69e3f1550bed1c442de6dd",
+  "cxx_compiler": "Apple clang version 17.0.0 (clang-1700.6.4.2)",
+  "rust_compiler": "rustc 1.92.0 (ded5c06cf 2025-12-08)",
+  "llvm_mcjit_enabled": true
+}

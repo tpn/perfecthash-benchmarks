@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "platform_slug": "amd-threadripper-pro-7975wx",
+  "cpu_display": "AMD Ryzen Threadripper PRO 7975WX",
+  "os": "Linux",
+  "arch": "x86_64",
+  "affinity": "6",
+  "github_user": "tpn",
+  "submitted_utc": "2026-12-18T06:00:00Z",
+  "perfecthash_commit": "7481eea259da69a99d1c79136a0c17fc491a28fa",
+  "manifest_sha256": "1bcdaa36333f18030066b1d42563ec35312bfe5fc09238e5c34c66160b34f80f",
+  "measured_rows": 927,
+  "perfecthash_short_commit": "7481eea2",
+  "perfecthash_applied_patches": [
+    {
+      "file": "harness/patches/rawdog-6hash-simd.patch",
+      "sha256": "30f2456cd0b758f988634d5e732030ea65e9d385da92237fcdd11c4f190f4ea5"
+    }
+  ],
+  "benchmarks_repo_commit": "4e6199bbd2b9aa09bf69e3f1550bed1c442de6dd",
+  "cxx_compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "rust_compiler": "rustc 1.101.0-nightly (6f5da406b 2026-10-10)",
+  "llvm_mcjit_enabled": true
+}
