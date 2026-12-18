@@ -1,0 +1,360 @@
+diff --git a/README.md b/README.md
+index c87779c4..bfeca434 100644
+--- a/README.md
++++ b/README.md
+@@ -220,14 +220,14 @@ continues to support native lookup.
+ Windows ARM64 RawDog provides scalar and 4-, 8-, and 16-key batch lookup for
+ MultiplyShiftR, MultiplyShiftRX, Mulshrolate2RX, Mulshrolate4RX,
+ XorShiftMultiplyRX, and MultiplyXorShiftMultiplyRX.
+-These routines support both 16-bit and 32-bit assigned tables. On ARM64
+-hosts with NEON, RawDog hashes eight Mulshrolate4RX keys in two groups of
+-four SIMD lanes and emits four-lane NEON vector blocks for the 4-, 8-, and
+-16-key XorShiftMultiplyRX and MultiplyXorShiftMultiplyRX batch kernels (the
+-classic MultiplyShiftR, MultiplyShiftRX, and Mulshrolate2RX batch blobs use
+-unrolled scalar assembly), then reads their assigned values. Ordinary batch
+-lookups use these NEON kernels automatically when the ISA cap permits NEON.
+-LLVM can generate SIMD lookup kernels for the same hashes.
++On ARM64 hosts with NEON, RawDog computes the two vertices for all six
++hashes in groups of four keys, then reads the assigned values for each
++lane. The 4-, 8-, and 16-key batches use one, two, and four groups
++respectively. Both ClassicPow2 and BipartiteFastRange support 16-bit
++and 32-bit assigned tables. The batch API selects NEON automatically
++when the ISA cap permits it.
++LLVM can generate SIMD lookup kernels for the same hashes on ClassicPow2
++tables.
+ 
+ With `--HashAllKeysFirst`, the ARM64 solver can hash four keys at a time
+ using NEON for MultiplyShiftR, MultiplyShiftRX, Mulshrolate2RX,
+diff --git a/docs/benchmarks/windows-arm64-grace-jit/README.md b/docs/benchmarks/windows-arm64-grace-jit/README.md
+index f73de802..68ba3f3a 100644
+--- a/docs/benchmarks/windows-arm64-grace-jit/README.md
++++ b/docs/benchmarks/windows-arm64-grace-jit/README.md
+@@ -10,7 +10,10 @@ These measurements use the Windows ARM64 changes based on `f2d5be6`, Windows
+ Windows reported SVE and SVE2. A native `rdvl` probe returned 16 bytes (128
+ bits) on the calling thread. LLVM measurements below use a NEON cap. The
+ 16-key LLVM kernel emitted vector multiplies and shifts on four 32-bit lanes
+-per instruction. RawDog's multi-key ARM64 routines batch scalar operations.
++per instruction. The RawDog build measured here batched scalar operations
++for MultiplyShiftR. Current ARM64 builds use four-lane NEON for this hash
++at widths 4, 8 and 16. The runner now requires those vector flags.
++The measurements below describe the earlier build.
+ 
+ ## Online lookup
+ 
+diff --git a/docs/benchmarks/windows-arm64-grace-jit/run.py b/docs/benchmarks/windows-arm64-grace-jit/run.py
+index 2f2196b3..726ad7b9 100644
+--- a/docs/benchmarks/windows-arm64-grace-jit/run.py
++++ b/docs/benchmarks/windows-arm64-grace-jit/run.py
+@@ -52,8 +52,7 @@ def measure_lookup(exe, bits, backend, lanes):
+         vector = re.search(r"JIT vector widths:([^\n]*)", output)
+         if (f"Active JIT backend: {backend}\n" not in output or
+                 not compiled or str(lanes) not in compiled[1].split() or
+-                not vector or (str(lanes) in vector[1].split()) !=
+-                (backend == "llvm" and lanes > 1)):
++                not vector or (str(lanes) in vector[1].split()) != (lanes > 1)):
+             raise RuntimeError(output)
+     return dict(backend=backend, bits=bits, lanes=lanes, lookup_ms=float(lookup[1]),
+                 compile_ms=float(jit[1]) if jit else None)
+diff --git a/examples/sqlite-online-jit/README.md b/examples/sqlite-online-jit/README.md
+index cc7f4879..e2c79d46 100644
+--- a/examples/sqlite-online-jit/README.md
++++ b/examples/sqlite-online-jit/README.md
+@@ -99,8 +99,8 @@ This runs:
+ 
+ Matrix mode strictly requests each width when compiling the JIT. SQLite builds
+ its index map and probes it one key at a time through `PhOnlineJitIndex32`.
+-Callers of the 16-key batch API can use scalar batches with RawDog on ARM64
+-or vector instructions with LLVM.
++On ARM64 with NEON, RawDog hashes a 16-key batch in four groups of four
++lanes. LLVM can also generate vector instructions for batch lookup.
+ 
+ ### Single Configuration
+ 
+diff --git a/src/PerfectHash/ChmOnline01RawDog.c b/src/PerfectHash/ChmOnline01RawDog.c
+index 37ff9e07..eb1b225d 100644
+--- a/src/PerfectHash/ChmOnline01RawDog.c
++++ b/src/PerfectHash/ChmOnline01RawDog.c
+@@ -1945,13 +1945,22 @@ CompileChm01IndexVectorJitRawDog(
+     }
+ 
+ #if defined(PH_HAS_ARM64_NEON)
+-    UseNeonX8 = (CompileIndex32x8 &&
+-                 Table->HashFunctionId == PerfectHashHashMulshrolate4RXFunctionId &&
+-                 (CompileFlags->JitMaxIsa == PerfectHashJitMaxIsaAuto ||
+-                  CompileFlags->JitMaxIsa == PerfectHashJitMaxIsaNeon ||
+-                  CompileFlags->JitMaxIsa == PerfectHashJitMaxIsaSve ||
+-                  CompileFlags->JitMaxIsa == PerfectHashJitMaxIsaSve2) &&
+-                 GraphHasNeon());
++    if ((CompileFlags->JitMaxIsa == PerfectHashJitMaxIsaAuto ||
++         CompileFlags->JitMaxIsa == PerfectHashJitMaxIsaNeon ||
++         CompileFlags->JitMaxIsa == PerfectHashJitMaxIsaSve ||
++         CompileFlags->JitMaxIsa == PerfectHashJitMaxIsaSve2) &&
++        GraphHasNeon()) {
++        //
++        // Only Mulshrolate4RX x8 has a NEON blob. Let the emitter
++        // handle every other width, including mixed-width requests.
++        //
++
++        if (CompileIndex32x4 || CompileIndex32x16 ||
++            Table->HashFunctionId != PerfectHashHashMulshrolate4RXFunctionId) {
++            return PH_E_NOT_IMPLEMENTED;
++        }
++        UseNeonX8 = TRUE;
++    }
+ #endif
+     if (CompileFlags->JitVectorIndex32x4 ||
+         (CompileFlags->JitVectorIndex32x8 && !UseNeonX8)) {
+@@ -2536,9 +2545,20 @@ CompileChm01IndexVectorJitRawDog(
+ 
+         if (Table->HashFunctionId ==
+             PerfectHashHashMultiplyShiftRFunctionId) {
++            //
++            // The pointer and batch emitters need the actual ISA of the
++            // selected blob. The legacy x16 blob uses two AVX2 vectors.
++            //
++
++            MaxIsa = PerfectHashJitMaxIsaAvx2;
++#if defined(PH_LINUX)
++            if (VectorVersion >= 2 && AllowAvx512 && HostHasAvx512) {
++                MaxIsa = PerfectHashJitMaxIsaAvx512;
++            }
++#endif
+             if (UseAssigned16) {
+ #if defined(PH_LINUX)
+-                if (VectorVersion >= 2 && AllowAvx512 && HostHasAvx512) {
++                if (MaxIsa == PerfectHashJitMaxIsaAvx512) {
+                     SourceCode = (PBYTE)
+                         PerfectHashJitRawDogMultiplyShiftR16Index32x16Avx512_x64;
+                     CodeSize = sizeof(
+@@ -2556,7 +2576,7 @@ CompileChm01IndexVectorJitRawDog(
+ #endif
+             } else {
+ #if defined(PH_LINUX)
+-                if (VectorVersion >= 2 && AllowAvx512 && HostHasAvx512) {
++                if (MaxIsa == PerfectHashJitMaxIsaAvx512) {
+                     SourceCode = (PBYTE)
+                         PerfectHashJitRawDogMultiplyShiftRIndex32x16Avx512_x64;
+                     CodeSize = sizeof(
+@@ -2700,6 +2720,10 @@ CompileChm01IndexVectorJitRawDog(
+     }
+ 
+     if (CompileIndex32x8) {
++        if (!AllowAvx2 || !HostHasAvx2) {
++            return PH_E_NOT_IMPLEMENTED;
++        }
++
+         if (Table->HashFunctionId ==
+             PerfectHashHashMultiplyShiftRFunctionId) {
+             if (UseAssigned16) {
+@@ -2732,9 +2756,6 @@ CompileChm01IndexVectorJitRawDog(
+             Jit->Flags.Index32x8Vector = TRUE;
+         } else if (Table->HashFunctionId ==
+                    PerfectHashHashMulshrolate4RXFunctionId) {
+-            if (!AllowAvx2 || !HostHasAvx2) {
+-                return PH_E_NOT_IMPLEMENTED;
+-            }
+             SourceCode = RawDogMulshrolate4RXIndex32x8[UseAssigned16].Code;
+             CodeSize = RawDogMulshrolate4RXIndex32x8[UseAssigned16].Size;
+ 
+@@ -2752,15 +2773,8 @@ CompileChm01IndexVectorJitRawDog(
+             Jit->Index32x8Function = Code;
+             Jit->Flags.Index32x8Compiled = TRUE;
+             Jit->Flags.Index32x8Vector = TRUE;
+-            if (MaxIsa == PerfectHashJitMaxIsaAuto) {
+-                MaxIsa = PerfectHashJitMaxIsaAvx2;
+-            }
+         } else if (Table->HashFunctionId ==
+                    PerfectHashHashMultiplyShiftRXFunctionId) {
+-            if (!AllowAvx2 || !HostHasAvx2) {
+-                return PH_E_NOT_IMPLEMENTED;
+-            }
+-
+             if (UseAssigned16) {
+                 SourceCode = (PBYTE)
+                     PerfectHashJitRawDogMultiplyShiftRX16Index32x8_x64;
+@@ -2789,14 +2803,7 @@ CompileChm01IndexVectorJitRawDog(
+             Jit->Index32x8Function = Code;
+             Jit->Flags.Index32x8Compiled = TRUE;
+             Jit->Flags.Index32x8Vector = TRUE;
+-            if (MaxIsa == PerfectHashJitMaxIsaAuto) {
+-                MaxIsa = PerfectHashJitMaxIsaAvx2;
+-            }
+         } else {
+-            if (!AllowAvx2 || !HostHasAvx2) {
+-                return PH_E_NOT_IMPLEMENTED;
+-            }
+-
+             if (UseAssigned16) {
+                 if (VectorVersion == 3) {
+                     SourceCode =
+@@ -2853,9 +2860,9 @@ CompileChm01IndexVectorJitRawDog(
+             Jit->Index32x8Function = Code;
+             Jit->Flags.Index32x8Compiled = TRUE;
+             Jit->Flags.Index32x8Vector = TRUE;
+-            if (MaxIsa == PerfectHashJitMaxIsaAuto) {
+-                MaxIsa = PerfectHashJitMaxIsaAvx2;
+-            }
++        }
++        if (MaxIsa == PerfectHashJitMaxIsaAuto) {
++            MaxIsa = PerfectHashJitMaxIsaAvx2;
+         }
+     }
+ 
+@@ -3582,12 +3589,28 @@ CompileChm01PointerBatchJitRawDog(
+     }
+ #endif
+ 
++    //
++    // A vector binding must not publish a narrower or scalar batch loop.
++    // The public batch API calls that loop before any fixed-width kernel.
++    //
++
++    if ((Jit->Flags.Index32x16Vector && BatchWidth < 16u) ||
++        (Jit->Flags.Index32x8Vector && BatchWidth < 8u) ||
++        (Jit->Flags.Index32x4Vector && BatchWidth < 4u)) {
++        return PH_E_NOT_IMPLEMENTED;
++    }
++
+     Code = NULL;
+     Result = RawDogEmitIndex32Batch(&Spec, BatchWidth, BatchIsa, &Code);
+-    if (SUCCEEDED(Result) && ARGUMENT_PRESENT(Code)) {
+-        Jit->Index32BatchFunction = Code;
+-        Jit->Flags.Index32BatchCompiled = TRUE;
++    if (FAILED(Result)) {
++        return Result;
+     }
++    if (!ARGUMENT_PRESENT(Code)) {
++        return PH_E_INVARIANT_CHECK_FAILED;
++    }
++
++    Jit->Index32BatchFunction = Code;
++    Jit->Flags.Index32BatchCompiled = TRUE;
+ 
+     return S_OK;
+ }
+diff --git a/tests/PerfectHashOnlineJitTests.cpp b/tests/PerfectHashOnlineJitTests.cpp
+index 34b6cda3..7051f242 100644
+--- a/tests/PerfectHashOnlineJitTests.cpp
++++ b/tests/PerfectHashOnlineJitTests.cpp
+@@ -1318,6 +1318,55 @@ TEST(PerfectHashOnlineJitTests, DuplicateKeysWithPreserveKeyOrderRejected) {
+ }
+ 
+ #if defined(PH_HAS_RAWDOG_JIT)
++// Compiled width alone does not prove SIMD dispatch. A fixed-width blob can
++// be installed while the batch emitter still receives the scalar ISA.
++static void CheckRawDogDispatch(PH_ONLINE_JIT_TABLE *table, uint32_t width) {
++  struct TableShim {
++    PPERFECT_HASH_TABLE_VTBL Vtbl;
++  };
++  auto *inner = table->Table;
++  auto *shim = reinterpret_cast<TableShim *>(inner);
++  PPERFECT_HASH_TABLE_JIT_INTERFACE jit = nullptr;
++  const HRESULT query = shim->Vtbl->QueryInterface(
++      inner,
++#ifdef PH_WINDOWS
++      IID_PERFECT_HASH_TABLE_JIT_INTERFACE,
++#else
++      &IID_PERFECT_HASH_TABLE_JIT_INTERFACE,
++#endif
++      reinterpret_cast<void **>(&jit));
++  ASSERT_GE(query, 0);
++  ASSERT_NE(jit, nullptr);
++  PERFECT_HASH_TABLE_JIT_INFO info = {};
++  const HRESULT result = jit->Vtbl->GetInfo(jit, &info);
++  jit->Vtbl->Release(jit);
++  ASSERT_GE(result, 0);
++  EXPECT_TRUE(info.Flags.BackendRawDog);
++  EXPECT_TRUE(info.Flags.Index32BatchCompiled);
++  if (width == 1) {
++    return;
++  }
++  EXPECT_NE(info.TargetFeatures[0], '\0');
++#if defined(__aarch64__) || defined(_M_ARM64)
++  EXPECT_EQ(info.JitMaxIsa, PerfectHashJitMaxIsaNeon);
++#else
++  EXPECT_TRUE((width == 4 && info.JitMaxIsa == PerfectHashJitMaxIsaAvx) ||
++              info.JitMaxIsa == PerfectHashJitMaxIsaAvx2 ||
++              (width == 16 && info.JitMaxIsa == PerfectHashJitMaxIsaAvx512));
++#endif
++  if (width == 4) {
++    EXPECT_TRUE(info.Flags.Index32x4Vector);
++    EXPECT_TRUE(info.Flags.Index32x4PtrCompiled);
++  } else if (width == 8) {
++    EXPECT_TRUE(info.Flags.Index32x8Vector);
++    EXPECT_TRUE(info.Flags.Index32x8PtrCompiled);
++  } else {
++    ASSERT_EQ(width, 16u);
++    EXPECT_TRUE(info.Flags.Index32x16Vector);
++    EXPECT_TRUE(info.Flags.Index32x16PtrCompiled);
++  }
++}
++
+ TEST(PerfectHashOnlineJitTests,
+      RawDogPointerBatchAndFixedWidthParityAcrossAllGoodHashes32And16) {
+   auto context = std::unique_ptr<PH_ONLINE_JIT_CONTEXT, decltype(&PhOnlineJitClose)>(
+@@ -1419,13 +1468,28 @@ TEST(PerfectHashOnlineJitTests,
+       auto table = std::unique_ptr<PH_ONLINE_JIT_TABLE, decltype(&PhOnlineJitReleaseTable)>(
+           raw_table, &PhOnlineJitReleaseTable);
+ 
++      PH_ONLINE_JIT_TABLE_INFO info = {};
++      ASSERT_GE(PhOnlineJitGetTableInfo(table.get(), &info), 0);
++      ASSERT_EQ(info.AssignedElementSizeInBytes, no_assigned16 ? 4u : 2u);
++
+       // Capture uncompiled C SlowIndex reference indices.
+       std::vector<uint32_t> expected(keys.size(), 0xFFFFFFFFu);
+       for (size_t i = 0; i < keys.size(); ++i) {
+         ASSERT_GE(PhOnlineJitIndex32(table.get(), keys[i], &expected[i]), 0);
+       }
+ 
++#if defined(__x86_64__) || defined(_M_X64)
++      // The x8 blob requires AVX2 even when its shift counts are immediate.
++      EXPECT_EQ(PhOnlineJitCompileTableEx(
++                    context.get(), table.get(), PhOnlineJitBackendRawDogJit,
++                    8, PhOnlineJitMaxIsaAvx,
++                    PH_ONLINE_JIT_COMPILE_FLAG_STRICT_VECTOR_WIDTH, nullptr, nullptr),
++                PH_E_NOT_IMPLEMENTED);
++#endif
++
+       for (const auto &wc : kWidthCases) {
++        SCOPED_TRACE(::testing::Message() << "hash=" << h << " width=" << wc.width
++                     << " isa=" << wc.isa << " no_a16=" << no_assigned16);
+         PH_ONLINE_JIT_BACKEND eff_backend = PhOnlineJitBackendAuto;
+         uint32_t eff_width = 0;
+         int32_t compile_hr = PhOnlineJitCompileTableEx(
+@@ -1456,6 +1520,7 @@ TEST(PerfectHashOnlineJitTests,
+         } else {
+           EXPECT_TRUE(eff_width == 8u || eff_width == 16u);
+         }
++        CheckRawDogDispatch(table.get(), eff_width);
+ 
+         // Verify scalar RawDog Index32.
+         for (size_t i = 0; i < keys.size(); ++i) {
+@@ -2359,6 +2424,10 @@ TEST(PerfectHashOnlineJitTests, BipartiteAndFastRangeRawDogAllWidthsAndIsasExact
+         auto table = std::unique_ptr<PH_ONLINE_JIT_TABLE, decltype(&PhOnlineJitReleaseTable)>(
+             raw_table, &PhOnlineJitReleaseTable);
+ 
++        PH_ONLINE_JIT_TABLE_INFO info = {};
++        ASSERT_GE(PhOnlineJitGetTableInfo(table.get(), &info), 0);
++        ASSERT_EQ(info.AssignedElementSizeInBytes, no_assigned16 ? 4u : 2u);
++
+         // Capture uncompiled C SlowIndex reference indices.
+         std::vector<uint32_t> expected(keys.size(), 0xFFFFFFFFu);
+         for (size_t i = 0; i < keys.size(); ++i) {
+@@ -2366,6 +2435,9 @@ TEST(PerfectHashOnlineJitTests, BipartiteAndFastRangeRawDogAllWidthsAndIsasExact
+         }
+ 
+         for (const auto &wc : kWidthCases) {
++          SCOPED_TRACE(::testing::Message() << "hash=" << h << " width=" << wc.width
++                       << " isa=" << wc.isa << " no_a16=" << no_assigned16
++                       << " fast_range=" << fast_range);
+           PH_ONLINE_JIT_BACKEND eff_backend = PhOnlineJitBackendAuto;
+           uint32_t eff_width = 0;
+           int32_t compile_hr = PhOnlineJitCompileTableEx(
+@@ -2388,6 +2460,7 @@ TEST(PerfectHashOnlineJitTests, BipartiteAndFastRangeRawDogAllWidthsAndIsasExact
+                                    << " width=" << wc.width;
+           EXPECT_EQ(eff_backend, PhOnlineJitBackendRawDogJit);
+           EXPECT_EQ(eff_width, wc.width);
++          CheckRawDogDispatch(table.get(), eff_width);
+ 
+           for (size_t i = 0; i < keys.size(); ++i) {
+             uint32_t idx = 0xFFFFFFFFu;

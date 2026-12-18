@@ -1,0 +1,210 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Trent Nelson
+# SPDX-License-Identifier: Apache-2.0
+"""Deterministically generate and SHA-256 verify all 48 CHM + 5 CompactPilot fixtures."""
+import ctypes as C
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import sys
+
+U = C.c_uint32
+Q = C.c_uint64
+P = C.c_void_p
+ref = C.byref
+
+HASHES = [
+    "MultiplyShiftR",
+    "MultiplyShiftRX",
+    "Mulshrolate2RX",
+    "Mulshrolate4RX",
+    "XorShiftMultiplyRX",
+    "MultiplyXorShiftMultiplyRX",
+]
+
+
+class Info(C.Structure):
+    _fields_ = [(k, U) for k in "key orig size h mask hm im s1 s2 s3 s4 s5".split()] + [
+        (k, Q) for k in ("n", "elements", "down")
+    ]
+
+
+class Metrics(C.Structure):
+    _fields_ = [(k, U) for k in "size algo h mask size2 flags".split()] + [
+        (k, Q) for k in "n elements bytes attempts failed solutions resizes prev".split()
+    ]
+
+
+def find_online_library(build: Path) -> Path:
+    candidates = [
+        build / "lib" / "libPerfectHashOnline.dylib",
+        build / "lib" / "libPerfectHashOnline.so",
+        build / "bin" / "PerfectHashOnline.dll",
+        build / "bin" / "Release" / "PerfectHashOnline.dll",
+        build / "Release" / "PerfectHashOnline.dll",
+    ]
+    for p in candidates:
+        if p.is_file():
+            return p
+    for pat in ("*PerfectHashOnline.dylib", "*PerfectHashOnline.so", "*PerfectHashOnline.dll"):
+        found = list(build.rglob(pat))
+        if found:
+            return found[0]
+    raise FileNotFoundError(f"Could not find PerfectHashOnline shared library under {build}")
+
+
+def find_extra_binary(harness_dir: Path, build: Path) -> Path:
+    candidates = [
+        harness_dir / "extra" / "extra",
+        harness_dir / "extra" / "extra.exe",
+        build / "bin" / "extra",
+        build / "bin" / "extra.exe",
+        build / "bin" / "Release" / "extra.exe",
+    ]
+    for p in candidates:
+        if p.is_file():
+            return p
+    raise FileNotFoundError("Could not find compiled `extra` fixture/benchmark binary")
+
+
+def mix(x: int) -> int:
+    x ^= x >> 16
+    x = (x * 0x7FEB352D) & 0xFFFFFFFF
+    x ^= x >> 15
+    x = (x * 0x846CA68B) & 0xFFFFFFFF
+    return x ^ (x >> 16)
+
+
+def uniform(n: int) -> bytes:
+    return struct.pack(f"<{n}I", *sorted(mix(i ^ 0x9E3779B9) for i in range(1, n + 1)))
+
+
+def check(rc: int) -> None:
+    if rc:
+        raise RuntimeError(f"PerfectHashOnline call failed: 0x{rc & 0xFFFFFFFF:08x}")
+
+
+def solve_one(i: int, lib_path: Path, out_dir: Path, ph_repo: Path, expected_entry: dict) -> None:
+    lib = C.CDLL(str(lib_path))
+    t = i // 12
+    h = i % 6
+    fast = (i // 6) % 2
+    cid = f"c{i:02d}"
+    bits = [16, 32, 16, 32][t]
+    n = 100000 if t == 3 else 31016
+    raw = (ph_repo / "keys/HologramWorld-31016.keys").read_bytes() if t < 2 else uniform(n)
+    keys = (U * n).from_buffer_copy(raw)
+    assert len(raw) == 4 * n
+
+    ctx = P()
+    tab = P()
+    check(lib.PhOnlineJitOpen(ref(ctx)))
+    check(lib.PhOnlineJitSetMaxConcurrency(ctx, 1))
+    check(lib.PhOnlineJitSetDeterministicRngSeed(ctx, Q(0x2021050819811025), 1))
+    flags = 4 + (bits == 32) * 8 + fast * 32
+
+    # Replay the exact pinned seeds from manifest.json so every platform generates
+    # bit-for-bit identical tables in 1 attempt.
+    seeds = list(expected_entry["seeds"])
+    pins = list(seeds)
+    if h == 0 and not fast:
+        if not (pins[2] & 0xFF):
+            pins[2] |= 0x20
+        if not (pins[2] & 0xFF00):
+            pins[2] |= 0x2000
+    seed_count = expected_entry["seed_count"]
+    resizes = expected_entry["resizes"]
+    check(lib.PhOnlineJitSetCreateSeeds(ctx, resizes, (U * 5)(*pins), seed_count))
+    check(lib.PhOnlineJitCreateTable32Ex(ctx, h, keys, Q(n), flags, ref(tab)))
+
+    d = Info()
+    check(lib.PhOnlineJitGetTableInfo(tab, ref(d)))
+    assert d.n == n and d.size * 8 == bits and d.h == h
+
+    result = (U * n)()
+    check(lib.PhOnlineJitIndex32Batch(tab, keys, C.c_size_t(n), result))
+
+    data = P()
+    length = C.c_size_t()
+    size = U()
+    elements = C.c_size_t()
+    check(lib.PhOnlineJitGetCudaTableData(tab, ref(data), ref(length), ref(size), ref(elements)))
+    table_bytes = C.string_at(data, length.value)
+
+    source = P()
+    count = C.c_size_t()
+    check(lib.PhOnlineJitGetCudaSourceEx(tab, 3, ref(source), ref(count)))
+    hpp_bytes = C.string_at(source, count.value)
+
+    for suffix, buf in (("keys", raw), ("expected", bytes(result)), ("table", table_bytes), ("hpp", hpp_bytes)):
+        digest = hashlib.sha256(buf).hexdigest()
+        want = expected_entry[f"{suffix}_sha256"]
+        if digest != want:
+            raise RuntimeError(f"{cid}.{suffix} SHA-256 mismatch: got {digest}, expected {want}")
+        (out_dir / f"{cid}.{suffix}").write_bytes(buf)
+
+    lib.PhOnlineJitFreeCudaSource(source)
+    lib.PhOnlineJitFreeCudaTableData(data)
+    lib.PhOnlineJitReleaseTable(tab)
+    lib.PhOnlineJitClose(ctx)
+
+
+def main() -> None:
+    if len(sys.argv) < 4:
+        print("usage: prepare_fixtures.py <perfecthash_repo> <build_dir> <fixtures_out_dir> [case_idx]", file=sys.stderr)
+        sys.exit(2)
+    ph_repo, build, out_dir = (Path(s).resolve() for s in sys.argv[1:4])
+    harness_dir = Path(__file__).resolve().parent
+    manifest_src = harness_dir / "manifest" / "manifest.json"
+    cases_src = harness_dir / "manifest" / "cases.txt"
+    manifest = json.loads(manifest_src.read_text())
+    lib_path = find_online_library(build)
+
+    if len(sys.argv) > 4:
+        idx = int(sys.argv[4])
+        solve_one(idx, lib_path, out_dir, ph_repo, manifest[idx])
+        return
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(manifest_src, out_dir / "manifest.json")
+    shutil.copy2(cases_src, out_dir / "cases.txt")
+
+    # Fast check if already prepared and valid
+    all_valid = True
+    for entry in manifest:
+        cid = entry["id"]
+        for suffix in ("keys", "expected", "table", "hpp"):
+            p = out_dir / f"{cid}.{suffix}"
+            if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != entry[f"{suffix}_sha256"]:
+                all_valid = False
+                break
+        if not all_valid:
+            break
+
+    if not all_valid:
+        print(f"Generating and verifying 48 deterministic CHM fixtures into {out_dir} ...", file=sys.stderr, flush=True)
+        for idx, entry in enumerate(manifest):
+            subprocess.run([sys.executable, "-B", __file__, str(ph_repo), str(build), str(out_dir), str(idx)],
+                           check=True, timeout=30)
+    else:
+        print(f"All 48 CHM fixtures in {out_dir} already verified against SHA-256 manifest.", file=sys.stderr, flush=True)
+
+    # Ensure CompactPilot fixtures (c00.pilot, c24.pilot, c36.pilot, p01m, p10m) exist
+    pilot_needed = not all((out_dir / name).is_file() for name in ("c00.pilot", "c24.pilot", "c36.pilot", "p01m.pilot", "p10m.pilot"))
+    if pilot_needed:
+        extra_bin = find_extra_binary(harness_dir, build)
+        print("Preparing 5 deterministic CompactPilot fixtures ...", file=sys.stderr, flush=True)
+        env = dict(os.environ)
+        lib_dir = str(lib_path.parent)
+        env["LD_LIBRARY_PATH"] = lib_dir + os.pathsep + env.get("LD_LIBRARY_PATH", "")
+        env["DYLD_LIBRARY_PATH"] = lib_dir + os.pathsep + env.get("DYLD_LIBRARY_PATH", "")
+        subprocess.run([str(extra_bin), "prepare", str(out_dir)], check=True, env=env)
+
+
+if __name__ == "__main__":
+    main()

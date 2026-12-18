@@ -1,0 +1,65 @@
+# PerfectHash Benchmarks — Agent Playbook (`AGENTS.md`)
+
+Welcome! This repository collects reproducible, bit-verified CPU lookup and Speed-of-Light (SOL) benchmarks for [`tpn/perfecthash`](https://github.com/tpn/perfecthash) across all 6 curated hash functions (`MultiplyShiftRX`, `MultiplyShiftR`, `XorShiftMultiplyRX`, `Mulshrolate2RX`, `MultiplyXorShiftMultiplyRX`, `Mulshrolate4RX`) and `CompactPilot`.
+
+To keep your context window lean, **only read the single platform guide in `agents/` that matches the machine you are benchmarking**, plus `agents/submission-and-privacy.md` before opening a Pull Request.
+
+---
+
+## 1. Pick Your Host Guide (Read Only What Matches Your System)
+
+Run `uname -s -m` (or `$env:OS` / `$env:PROCESSOR_ARCHITECTURE` on Windows) and open **one** of:
+
+- **macOS on Apple Silicon (`M1` / `M2` / `M3` / `M4` / `M5` — Base, Pro, Max, Ultra)**: [`agents/macos-apple-silicon.md`](agents/macos-apple-silicon.md)
+- **Linux on x86_64 (AMD Zen 3/4/5, Ryzen, Threadripper, EPYC; Intel Core / Xeon)**: [`agents/linux-x86_64.md`](agents/linux-x86_64.md)
+- **Linux or WSL2 on ARM64 (NVIDIA Grace, DGX Spark GB10, AWS Graviton, Ampere, Raspberry Pi, Jetson)**: [`agents/linux-arm64.md`](agents/linux-arm64.md)
+- **Windows 11 on x64 or ARM64 (Core, Ryzen/Threadripper, Snapdragon X, Grace)**: [`agents/windows-x64-arm64.md`](agents/windows-x64-arm64.md)
+- **Submission layout, slug naming, privacy checks, & PR workflow (REQUIRED before commit)**: [`agents/submission-and-privacy.md`](agents/submission-and-privacy.md)
+
+---
+
+## 2. End-to-End 5-Step Workflow
+
+### Step 1 — Identify the Contributor's GitHub Username
+Determine the user's GitHub handle (`gh api user -q .login`, `git config github.user`, or ask the user if unavailable). Results **must** land under:
+
+```text
+data/<normalized-platform-slug>/<github-username>/<YYYYMMDD-os-arch>/
+```
+
+### Step 2 — Check / Install Prerequisites
+Follow your platform guide in `agents/` to ensure the machine has:
+- **Required**: `git`, `python3` (3.10+), `cmake` (3.22+), and a C11/C++17 compiler (`clang`/`clang++` via Xcode CLT on macOS, `gcc`/`g++` or `clang` on Linux, Visual Studio + LLVM `clang` on Windows).
+- **Strongly Recommended** *(unlocks faster tiers & full coverage, auto-detected if present)*:
+  - `ninja` (fast parallel builds)
+  - `rustc` / `cargo` (compiles the `AOT_Rust_Inline` specialized `#[inline]` tier — often the fastest tier on x86 AVX-512 and tied for fastest on Apple Silicon!)
+  - `llvm` dev headers/libraries (`brew install llvm` on macOS, `llvm-18-dev` / `llvm-dev` on Ubuntu/Debian) for the `LLVM_MCJIT_*` online comparison tier (`RawDog` online SIMD JIT requires **zero** external dependencies and always runs).
+
+### Step 3 — Quiesce the System for Clean Single-Core Measurements
+- Ensure laptops are **plugged into AC power** (not Low Power Mode) and CPU load average is near idle (`uptime`).
+- Do **not** run heavy compiles, browsers playing video, or parallel agent jobs simultaneously during the ~3–6 minute timing window.
+- On heterogeneous big.LITTLE Linux systems (e.g., `Cortex-X925 + Cortex-A725`), run P-cores and E-cores as separate `--pin-cpu` + `--platform-slug` runs per [`agents/linux-arm64.md`](agents/linux-arm64.md).
+
+### Step 4 — Run the Turnkey Benchmark Suite
+From the repository root, run:
+
+```bash
+python3 scripts/run_benchmark.py --github-user <github-username>
+```
+
+What `scripts/run_benchmark.py` does automatically:
+1. Clones [`tpn/perfecthash`](https://github.com/tpn/perfecthash) at the pinned benchmark commit into `.cache/perfecthash-src` (gitignored) and builds `PerfectHashOnline`, `extra`, and `online`.
+2. Generates and **SHA-256 verifies** all 48 deterministic CHM tables (`c00..c47`) and 5 `CompactPilot` tables against [`harness/manifest/manifest.json`](harness/manifest/manifest.json).
+3. Compiles and runs the AOT specialized C++17 (`Native`, `Portable`, `ScalarStore`), C11 DSO, and optional Rust `#[inline]` tiers, the `< 60 µs` Online `RawDog` SIMD JIT (and optional `LLVM` MCJIT) tiers, and direct SIMD `HashKeys` + `CompactPilot` tiers, checking **every single output** against exact per-key reference oracles.
+4. Writes sanitized `submission.json`, `hardware.json`, `results.csv`, and `raw/*.jsonl` into `data/<platform-slug>/<github-username>/<run-id>/`.
+5. Runs `scripts/validate_submission.py` and regenerates the leaderboard tables in `README.md` via `scripts/rebuild_leaderboard.py`.
+
+### Step 5 — Verify Zero PII & Open a Pull Request
+Follow [`agents/submission-and-privacy.md`](agents/submission-and-privacy.md):
+
+```bash
+python3 scripts/validate_submission.py
+python3 scripts/rebuild_leaderboard.py --check
+```
+
+Then create a branch (`results/<platform-slug>-<github-username>`), commit `data/` and the updated `README.md`, push to the user's fork (or repo if they have write access), and open a PR against `tpn/perfecthash-benchmarks`!

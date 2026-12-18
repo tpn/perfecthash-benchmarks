@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Trent Nelson
+# SPDX-License-Identifier: Apache-2.0
+"""Rebuild data/leaderboard.{csv,json} and the README.md leaderboard tables from data/*/*/*/."""
+import argparse
+import csv
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+MAIN_HASHES = [
+    ("MultiplyShiftRX", "MSRX"),
+    ("MultiplyShiftR", "MSR"),
+    ("XorShiftMultiplyRX", "XSMRX"),
+    ("Mulshrolate2RX", "M2RX"),
+    ("MultiplyXorShiftMultiplyRX", "MXSMRX"),
+    ("Mulshrolate4RX", "M4RX"),
+]
+ONLINE_JIT_TIERS = {
+    "RawDog_SIMD",
+    "RawDog_Emitted_Scalar_Batch",
+    "RawDog_Scalar_API",
+    "LLVM_MCJIT_Batch",
+    "LLVM_MCJIT_Scalar",
+}
+
+BEGIN_MARKER = "<!-- BEGIN LEADERBOARD -->"
+END_MARKER = "<!-- END LEADERBOARD -->"
+
+
+def summarize_run(run_dir: Path) -> dict:
+    sub = json.loads((run_dir / "submission.json").read_text())
+    hw = json.loads((run_dir / "hardware.json").read_text())
+    with (run_dir / "results.csv").open(newline="") as fp:
+        rows = list(csv.DictReader(fp))
+
+    best_31k: dict[str, tuple[float, dict]] = {}
+    jit_31k: dict[str, tuple[float, dict]] = {}
+    hk_31k: dict[str, tuple[float, dict]] = {}
+    pilot_31k: tuple[float, dict] | None = None
+
+    for r in rows:
+        ns = float(r["ns_per_key"])
+        tier = r["tier"]
+        h = r["hash"]
+        fix = r["fixture"]
+        if "31016" not in fix:
+            continue
+        if h == "CompactPilot":
+            if pilot_31k is None or ns < pilot_31k[0]:
+                pilot_31k = (ns, r)
+            continue
+        if tier == "HashKeys":
+            if h not in hk_31k or ns < hk_31k[h][0]:
+                hk_31k[h] = (ns, r)
+            continue
+        if h not in best_31k or ns < best_31k[h][0]:
+            best_31k[h] = (ns, r)
+        if tier in ONLINE_JIT_TIERS:
+            if h not in jit_31k or ns < jit_31k[h][0]:
+                jit_31k[h] = (ns, r)
+
+    if not best_31k:
+        raise ValueError(f"{run_dir}: no 31K lookup measurements found")
+
+    overall_h, (overall_ns, overall_row) = min(best_31k.items(), key=lambda kv: kv[1][0])
+    jit_best = min(jit_31k.items(), key=lambda kv: kv[1][0]) if jit_31k else None
+    hk_best = min(hk_31k.items(), key=lambda kv: kv[1][0]) if hk_31k else None
+
+    warm_us = None
+    if jit_best and jit_best[1][1].get("compile_warm_us"):
+        try:
+            warm_us = float(jit_best[1][1]["compile_warm_us"])
+        except ValueError:
+            warm_us = None
+
+    return {
+        "platform_slug": sub["platform_slug"],
+        "cpu_model": sub.get("cpu_display") or hw.get("cpu_model") or sub["platform_slug"],
+        "os": hw.get("os") or sub.get("os", ""),
+        "arch": hw.get("arch") or sub.get("arch", ""),
+        "github_user": sub["github_user"],
+        "run_id": run_dir.name,
+        "rel_path": str(run_dir.relative_to(ROOT)).replace("\\", "/"),
+        "best_ns": overall_ns,
+        "best_gkeys_s": 1.0 / overall_ns,
+        "best_hash": overall_h,
+        "best_tier": overall_row["tier"],
+        "best_isa": overall_row.get("isa") or "native",
+        "jit_best_ns": jit_best[1][0] if jit_best else None,
+        "jit_best_hash": jit_best[0] if jit_best else None,
+        "jit_best_tier": jit_best[1][1]["tier"] if jit_best else None,
+        "jit_warm_us": warm_us,
+        "hk_best_ns": hk_best[1][0] if hk_best else None,
+        "hk_best_gkeys_s": (1.0 / hk_best[1][0]) if hk_best else None,
+        "hk_best_isa": hk_best[1][1].get("isa") if hk_best else None,
+        "hashes_best_ns": {h: (best_31k[h][0] if h in best_31k else None) for h, _ in MAIN_HASHES},
+        "hashes_jit_ns": {h: (jit_31k[h][0] if h in jit_31k else None) for h, _ in MAIN_HASHES},
+        "pilot_31k_ns": pilot_31k[0] if pilot_31k else None,
+    }
+
+
+def fmt_ns(val: float | None, bold: bool = False) -> str:
+    if val is None:
+        return "—"
+    s = f"`{val:.3f}`"
+    return f"**{s}**" if bold else s
+
+
+def render_markdown(entries: list[dict]) -> str:
+    if not entries:
+        return (
+            f"{BEGIN_MARKER}\n"
+            "_No benchmark submissions merged yet — point your coding agent at `AGENTS.md` and open a PR to claim the first spot!_\n"
+            f"{END_MARKER}"
+        )
+
+    entries_sorted = sorted(entries, key=lambda e: e["best_ns"])
+    lines = [BEGIN_MARKER, ""]
+    lines.append("### 1. Fastest 31K Lookup Leaderboard (`128 KiB` Table — AOT + Online JIT + SIMD `HashKeys`)")
+    lines.append("")
+    lines.append("| Rank | CPU / Platform | OS (`Arch`) | Best Lookup (`ns/key`) | Throughput (`Gkeys/s`) | Winning Hash & Tier | Online JIT Best (`ns/key`) | SIMD `HashKeys` (`ns/key` · `Gk/s`) | Contributor |")
+    lines.append("| :---: | :--- | :---: | :---: | :---: | :--- | :---: | :---: | :---: |")
+
+    for idx, e in enumerate(entries_sorted, 1):
+        jit_str = "—"
+        if e["jit_best_ns"] is not None:
+            us_part = f" ({e['jit_warm_us']:.0f} µs)" if e["jit_warm_us"] else ""
+            jit_str = f"`{e['jit_best_ns']:.3f}`{us_part}"
+        hk_str = "—"
+        if e["hk_best_ns"] is not None:
+            hk_str = f"`{e['hk_best_ns']:.3f}` (`{e['hk_best_gkeys_s']:.2f}`)"
+        user = e["github_user"]
+        lines.append(
+            f"| {idx} | **[{e['cpu_model']}]({e['rel_path']})** | {e['os']} (`{e['arch']}`) | "
+            f"**`{e['best_ns']:.3f}`** | **`{e['best_gkeys_s']:.2f}`** | "
+            f"`{e['best_hash']}` (`{e['best_tier']}`) | {jit_str} | {hk_str} | "
+            f"[@{user}](https://github.com/{user}) |"
+        )
+
+    lines.append("")
+    lines.append("### 2. All 6 Curated Hash Functions (`31K` Lookup, `ns/key` — Lower Is Faster)")
+    lines.append("")
+    lines.append("| CPU / Platform (`OS`) | `MSRX` | `MSR` | `XSMRX` | `M2RX` | `MXSMRX` | `M4RX` | `CompactPilot` |")
+    lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
+    for e in entries_sorted:
+        hvals = e["hashes_best_ns"]
+        min_v = min(v for v in hvals.values() if v is not None)
+        cells = [fmt_ns(hvals[h], bold=(hvals[h] == min_v)) for h, _ in MAIN_HASHES]
+        pilot_cell = fmt_ns(e["pilot_31k_ns"])
+        lines.append(f"| **{e['cpu_model']}** ({e['os']}) | " + " | ".join(cells) + f" | {pilot_cell} |")
+
+    jit_entries = [e for e in entries_sorted if e["jit_best_ns"] is not None]
+    if jit_entries:
+        lines.append("")
+        lines.append("### 3. Online `< 60 µs` JIT Only (`RawDog` SIMD / `LLVM` MCJIT, `ns/key`)")
+        lines.append("")
+        lines.append("| CPU / Platform (`OS`) | `MSRX` | `MSR` | `XSMRX` | `M2RX` | `MXSMRX` | `M4RX` | Warm Compile |")
+        lines.append("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
+        for e in sorted(jit_entries, key=lambda x: x["jit_best_ns"]):
+            jvals = e["hashes_jit_ns"]
+            min_j = min(v for v in jvals.values() if v is not None)
+            cells = [fmt_ns(jvals[h], bold=(jvals[h] == min_j)) for h, _ in MAIN_HASHES]
+            us_cell = f"`{e['jit_warm_us']:.1f} µs`" if e["jit_warm_us"] else "—"
+            lines.append(f"| **{e['cpu_model']}** ({e['os']}) | " + " | ".join(cells) + f" | {us_cell} |")
+
+    lines.append("")
+    lines.append(END_MARKER)
+    return "\n".join(lines)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="Verify README.md and leaderboard files are up to date")
+    args = parser.parse_args()
+
+    run_dirs = sorted(p.parent for p in (ROOT / "data").glob("*/*/*/submission.json"))
+    entries = [summarize_run(d) for d in run_dirs]
+    entries.sort(key=lambda e: (e["best_ns"], e["platform_slug"], e["os"]))
+
+    block = render_markdown(entries)
+    readme_path = ROOT / "README.md"
+    readme_text = readme_path.read_text()
+    if BEGIN_MARKER not in readme_text or END_MARKER not in readme_text:
+        raise RuntimeError(f"README.md missing {BEGIN_MARKER} / {END_MARKER}")
+
+    before = readme_text.split(BEGIN_MARKER, 1)[0]
+    after = readme_text.split(END_MARKER, 1)[1]
+    updated_readme = before + block + after
+
+    lb_json = json.dumps(entries, indent=2) + "\n"
+    csv_cols = [
+        "platform_slug", "cpu_model", "os", "arch", "github_user", "run_id",
+        "best_ns", "best_gkeys_s", "best_hash", "best_tier", "best_isa",
+        "jit_best_ns", "jit_warm_us", "hk_best_ns", "hk_best_gkeys_s", "pilot_31k_ns",
+    ]
+
+    if args.check:
+        if updated_readme != readme_text:
+            print("ERROR: README.md leaderboard is out of sync; run `python3 scripts/rebuild_leaderboard.py`.", file=sys.stderr)
+            sys.exit(1)
+        if entries:
+            lb_json_path = ROOT / "data/leaderboard.json"
+            if not lb_json_path.is_file() or lb_json_path.read_text() != lb_json:
+                print("ERROR: data/leaderboard.json is out of sync; run `python3 scripts/rebuild_leaderboard.py`.", file=sys.stderr)
+                sys.exit(1)
+        print(f"Leaderboard check passed ({len(entries)} submission(s)).")
+        return
+
+    readme_path.write_text(updated_readme)
+    if entries:
+        (ROOT / "data/leaderboard.json").write_text(lb_json)
+        with (ROOT / "data/leaderboard.csv").open("w", newline="") as fp:
+            writer = csv.DictWriter(fp, fieldnames=csv_cols, extrasaction="ignore")
+            writer.writeheader()
+            for e in entries:
+                row = dict(e)
+                for k in ("best_ns", "best_gkeys_s", "jit_best_ns", "jit_warm_us", "hk_best_ns", "hk_best_gkeys_s", "pilot_31k_ns"):
+                    if row.get(k) is not None:
+                        row[k] = f"{row[k]:.6f}"
+                writer.writerow(row)
+    print(f"Rebuilt README.md leaderboard across {len(entries)} submission(s).")
+
+
+if __name__ == "__main__":
+    main()
