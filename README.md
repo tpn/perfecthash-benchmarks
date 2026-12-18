@@ -26,7 +26,7 @@ python3 scripts/run_benchmark.py --github-user <your-github-handle>
 
 An order-preserving `Chm01` perfect hash lookup (`Index(Key) = (Table[v1] + Table[v2]) & Mask`) executes **zero branches**, **two integer multiplies** (four for `M4RX`/`MXSMRX`), **two bit shifts**, and **two 16-bit table loads** (~10.5 fused instructions total):
 
-- On a **2020 Apple M1** (`3.20 GHz` 8-wide Firestorm P-core with **`128 KiB` L1d** and **2 scalar integer multipliers**), the entire `128 KiB` 31,016-key table stays **100% resident in L1d**, hitting **`0.523 ns/key` (`1.91 Billion lookups/sec` on a single core — `78.2%` of 8-wide dispatch Speed-of-Light)** in AOT code and **`0.536 ns/key`** in **`< 20 µs` online `RawDog` NEON SIMD JIT**!
+- On a **2020 Apple M1** (`3.20 GHz` 8-wide Firestorm P-core with **`128 KiB` L1d** and **2 scalar integer multipliers**), the entire `128 KiB` 31,016-key table stays **100% resident in L1d**, hitting **`0.534 ns/key` (`1.87 Billion lookups/sec` on a single core — `76.5%` of 8-wide dispatch Speed-of-Light)** in AOT code and **`0.536 ns/key`** in **`16.4 µs` online `RawDog` NEON SIMD JIT**!
 - Newer **`M2` / `M3` / `M4` / `M5` (Base, Pro, Max, Ultra)** chips combine higher clocks (`3.5–4.5+ GHz`), wider `9–10`-wide frontends, and `128–192 KiB` L1d caches — we want to map the entire Apple Silicon & modern x86/ARM64 Speed-of-Light curve!
 
 ---
@@ -34,7 +34,25 @@ An order-preserving `Chm01` perfect hash lookup (`Index(Key) = (Table[v1] + Tabl
 ## Live Leaderboard
 
 <!-- BEGIN LEADERBOARD -->
-_No benchmark submissions merged yet — point your coding agent at `AGENTS.md` and open a PR to claim the first spot!_
+
+### 1. Fastest 31K Lookup Leaderboard (`128 KiB` Table — AOT + Online JIT + SIMD `HashKeys`)
+
+| Rank | CPU / Platform | OS (`Arch`) | Best Lookup (`ns/key`) | Throughput (`Gkeys/s`) | Winning Hash & Tier | Online JIT Best (`ns/key`) | SIMD `HashKeys` (`ns/key` · `Gk/s`) | Contributor |
+| :---: | :--- | :---: | :---: | :---: | :--- | :---: | :---: | :---: |
+| 1 | **[Apple M1](data/apple-m1/tpn/20261217-macos-arm64)** | macOS (`arm64`) | **`0.534`** | **`1.87`** | `MultiplyShiftRX` (`AOT_CPP_Native_Scalar`) | `0.536` (16 µs) | `0.237` (`4.22`) | [@tpn](https://github.com/tpn) |
+
+### 2. All 6 Curated Hash Functions (`31K` Lookup, `ns/key` — Lower Is Faster)
+
+| CPU / Platform (`OS`) | `MSRX` | `MSR` | `XSMRX` | `M2RX` | `MXSMRX` | `M4RX` | `CompactPilot` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Apple M1** (macOS) | **`0.534`** | `0.535` | `0.614` | `0.578` | `0.631` | `0.683` | `2.856` |
+
+### 3. Online `< 60 µs` JIT Only (`RawDog` SIMD / `LLVM` MCJIT, `ns/key`)
+
+| CPU / Platform (`OS`) | `MSRX` | `MSR` | `XSMRX` | `M2RX` | `MXSMRX` | `M4RX` | Warm Compile |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Apple M1** (macOS) | **`0.536`** | `0.588` | `0.614` | `0.631` | `0.669` | `0.683` | `16.4 µs` |
+
 <!-- END LEADERBOARD -->
 
 ---
