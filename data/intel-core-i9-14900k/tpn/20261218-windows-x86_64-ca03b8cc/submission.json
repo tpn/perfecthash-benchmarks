@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "platform_slug": "intel-core-i9-14900k",
+  "cpu_display": "Intel Core i9-14900K",
+  "os": "Windows",
+  "arch": "x86_64",
+  "affinity": "default",
+  "github_user": "tpn",
+  "submitted_utc": "2026-12-18T14:55:00Z",
+  "perfecthash_commit": "ca03b8ccd5edf35497c3cecf240fe3545202e1de",
+  "perfecthash_short_commit": "ca03b8cc",
+  "perfecthash_applied_patches": [],
+  "benchmarks_repo_commit": "d0daf8881ce72f5f5e1963be6dedea68caa7ba31",
+  "manifest_sha256": "3f1f749b959538c39dbe1c580849f0e8a4fcb695e0a10f430677879331c32840",
+  "cxx_compiler": "clang version 22.1.3 (https://github.com/llvm/llvm-project e9846648fd6183ee6d8cbdb4502213fcf902a211)",
+  "rust_compiler": null,
+  "llvm_mcjit_enabled": true,
+  "measured_rows": 754
+}

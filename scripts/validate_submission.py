@@ -15,6 +15,9 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 GH_USER_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
 RUN_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9_]+)*$")
 
+LEGACY_MANIFEST_SHAS = {
+    "1bcdaa36333f18030066b1d42563ec35312bfe5fc09238e5c34c66160b34f80f",
+}
 REQUIRED_RESULT_COLS = {
     "cpu", "os", "fixture", "n", "graph", "bits", "hash", "elements",
     "contract", "tier", "width", "isa", "samples", "queries",
@@ -82,7 +85,7 @@ def validate_run_dir(run_dir: Path, manifest_sha: str) -> list[str]:
     ph_sha = sub.get("perfecthash_commit", "")
     if not isinstance(ph_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", ph_sha):
         errors.append(f"{sub_path}: perfecthash_commit must be an exact 40-char lowercase git SHA (got {ph_sha!r})")
-    if sub.get("manifest_sha256") != manifest_sha:
+    if sub.get("manifest_sha256") not in ({manifest_sha} | LEGACY_MANIFEST_SHAS):
         errors.append(f"{sub_path}: manifest_sha256 mismatch ({sub.get('manifest_sha256')} != {manifest_sha})")
     if hw.get("platform_slug") != slug:
         errors.append(f"{hw_path}: platform_slug {hw.get('platform_slug')!r} != directory {slug!r}")

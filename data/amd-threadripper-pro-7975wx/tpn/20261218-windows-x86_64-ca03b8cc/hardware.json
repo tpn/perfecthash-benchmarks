@@ -1,0 +1,14 @@
+{
+  "platform_slug": "amd-threadripper-pro-7975wx",
+  "cpu_model": "AMD Ryzen Threadripper PRO 7975WX",
+  "microarchitecture": "AMD Zen 4 (AVX-512)",
+  "os": "Windows",
+  "arch": "x86_64",
+  "logical_cpus": 64,
+  "physical_cpus": 32,
+  "l1d_cache_bytes": 32768,
+  "l2_cache_bytes": 1048576,
+  "l3_cache_bytes": 134217728,
+  "max_clock_mhz": 5350.0,
+  "page_size_bytes": 4096
+}

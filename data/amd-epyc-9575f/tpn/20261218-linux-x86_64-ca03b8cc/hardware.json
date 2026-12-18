@@ -1,0 +1,10 @@
+{
+  "platform_slug": "amd-epyc-9575f",
+  "cpu_model": "AMD EPYC 9575F",
+  "microarchitecture": "AMD Zen 5 (Turin, AVX-512)",
+  "os": "Linux",
+  "arch": "x86_64",
+  "logical_cpus": 256,
+  "physical_cpus": 128,
+  "page_size_bytes": 4096
+}

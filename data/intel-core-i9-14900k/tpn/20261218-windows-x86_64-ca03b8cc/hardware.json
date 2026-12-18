@@ -1,0 +1,16 @@
+{
+  "platform_slug": "intel-core-i9-14900k",
+  "cpu_model": "Intel Core i9-14900K",
+  "microarchitecture": "Intel Raptor Cove (P) + Gracemont (E)",
+  "os": "Windows",
+  "arch": "x86_64",
+  "logical_cpus": 32,
+  "physical_cpus": 24,
+  "performance_cores": 8,
+  "efficiency_cores": 16,
+  "l1d_cache_bytes": 49152,
+  "l2_cache_bytes": 2097152,
+  "l3_cache_bytes": 37748736,
+  "max_clock_mhz": 5800.0,
+  "page_size_bytes": 4096
+}

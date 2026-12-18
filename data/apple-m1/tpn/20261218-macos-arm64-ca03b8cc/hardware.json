@@ -1,0 +1,15 @@
+{
+  "platform_slug": "apple-m1",
+  "cpu_model": "Apple M1",
+  "microarchitecture": "Apple Firestorm (P) + Icestorm (E)",
+  "os": "macOS",
+  "arch": "arm64",
+  "logical_cpus": 8,
+  "physical_cpus": 8,
+  "performance_cores": 4,
+  "efficiency_cores": 4,
+  "l1d_cache_bytes": 131072,
+  "l2_cache_bytes": 12582912,
+  "max_clock_mhz": 3204.0,
+  "page_size_bytes": 16384
+}
