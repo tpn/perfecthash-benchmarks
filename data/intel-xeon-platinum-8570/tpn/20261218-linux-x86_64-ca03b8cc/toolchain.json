@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "perfecthash_source": {
+    "repo_url": "https://github.com/tpn/perfecthash.git",
+    "requested_ref": "ca03b8ccd5edf35497c3cecf240fe3545202e1de",
+    "git_commit": "ca03b8ccd5edf35497c3cecf240fe3545202e1de",
+    "git_short_commit": "ca03b8cc",
+    "applied_patches": []
+  },
+  "benchmarks_repo_commit": "9d4645280cb40dd36ce648874d609347528274f0",
+  "compilers_and_tools": {
+    "c_compiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "cxx_compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "rust_compiler": "rustc 1.87.0 (17067e9ac 2025-05-09)",
+    "cmake": "cmake version 4.5 (bundled; system 3.28.3)",
+    "ninja": "Ninja",
+    "llvm_mcjit_version": "18.1.3",
+    "llvm_mcjit_enabled": true,
+    "python": "Python 3.12.3"
+  },
+  "cmake_configuration": {
+    "configure_cmd": [
+      "cmake",
+      "-S",
+      "<ph_src>",
+      "-B",
+      "<ph_build>",
+      "-G",
+      "Ninja",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DPERFECTHASH_STATIC_LLVM=OFF",
+      "-DPERFECTHASH_USE_CUDA=OFF",
+      "-DPERFECTHASH_ENABLE_INSTALL=OFF",
+      "-DPERFECTHASH_BUILD_EXES=OFF",
+      "-DPERFECTHASH_ENABLE_TESTS=OFF"
+    ],
+    "build_cmd": [
+      "cmake",
+      "--build",
+      "<ph_build>",
+      "--config",
+      "Release",
+      "--parallel",
+      "6",
+      "--target",
+      "PerfectHashOnline",
+      "PerfectHash",
+      "PerfectHashLLVM",
+      "extra",
+      "online"
+    ]
+  },
+  "aot_compilations": {
+    "C": {
+      "file": "liblookup.so",
+      "compiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+      "cmd": [
+        "cc",
+        "-std=c11",
+        "-O3",
+        "-march=native",
+        "-fPIC",
+        "-shared",
+        "-I",
+        "<tmp>",
+        "<harness_aot>/lookup.c",
+        "-o",
+        "<aot_build>/liblookup.so"
+      ],
+      "compile_unit_us": 130965.585
+    },
+    "Native": {
+      "file": "cpp-native",
+      "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+      "cmd": [
+        "c++",
+        "-std=c++17",
+        "-O3",
+        "-march=native",
+        "-I",
+        "<tmp>",
+        "-I",
+        "<fixtures>",
+        "<harness_aot>/driver.cpp",
+        "-ldl",
+        "-o",
+        "<aot_build>/cpp-native"
+      ],
+      "compile_unit_us": 1384230.953
+    },
+    "Portable": {
+      "file": "cpp-portable",
+      "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+      "cmd": [
+        "c++",
+        "-std=c++17",
+        "-O3",
+        "-DAOT_PORTABLE",
+        "-I",
+        "<tmp>",
+        "-I",
+        "<fixtures>",
+        "<harness_aot>/driver.cpp",
+        "-ldl",
+        "-o",
+        "<aot_build>/cpp-portable"
+      ],
+      "compile_unit_us": 1091554.465
+    },
+    "ScalarStore": {
+      "file": "cpp-scalarstore",
+      "compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+      "cmd": [
+        "c++",
+        "-std=c++17",
+        "-O3",
+        "-march=native",
+        "-DAOT_SCALAR_STORE",
+        "-fno-tree-vectorize",
+        "-fno-tree-slp-vectorize",
+        "-I",
+        "<tmp>",
+        "-I",
+        "<fixtures>",
+        "<harness_aot>/driver.cpp",
+        "-ldl",
+        "-o",
+        "<aot_build>/cpp-scalarstore"
+      ],
+      "compile_unit_us": 859998.376
+    },
+    "Rust": {
+      "file": "libinline.so",
+      "compiler": "rustc 1.87.0 (17067e9ac 2025-05-09)",
+      "cmd": [
+        "rustc",
+        "--crate-name",
+        "ph_aot",
+        "--edition=2021",
+        "--crate-type=cdylib",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "target-cpu=native",
+        "<tmp>/inline.rs",
+        "-o",
+        "<aot_build>/libinline.so"
+      ],
+      "compile_unit_us": 3246090.324
+    }
+  },
+  "benchmark_invocations": {
+    "cpu_pinning_prefix": [
+      "taskset",
+      "-c",
+      "32"
+    ],
+    "affinity": "32",
+    "aot_stage_cmd": [
+      "taskset",
+      "-c",
+      "32",
+      "python3",
+      "-B",
+      "<harness>/aot/run.py",
+      "<fixtures>",
+      "<aot_build>"
+    ],
+    "online_rawdog_stage_cmd": [
+      "taskset",
+      "-c",
+      "32",
+      "<ph_build>/bin/online",
+      "<fixtures>",
+      "0",
+      "47",
+      "raw"
+    ],
+    "online_llvm_stage_cmd": [
+      "taskset",
+      "-c",
+      "32",
+      "<ph_build>/bin/online",
+      "<fixtures>",
+      "0",
+      "47",
+      "llvm"
+    ],
+    "extra_stage_cmd": [
+      "taskset",
+      "-c",
+      "32",
+      "<ph_build>/bin/extra",
+      "bench",
+      "<fixtures>"
+    ],
+    "online_api_parameters": {
+      "deterministic_rng_seed": "0x2021050819811025",
+      "max_concurrency": 1,
+      "create_flags_tested": {
+        "0x04": "ClassicPow2 16-bit (PH_ONLINE_JIT_CREATE_FLAG_NO_FILE_IO)",
+        "0x0C": "ClassicPow2 32-bit (NO_FILE_IO | 32BIT_ASSIGNED)",
+        "0x24": "BipartiteFastRange 16-bit (NO_FILE_IO | FASTRANGE/BIPARTITE)",
+        "0x2C": "BipartiteFastRange 32-bit (NO_FILE_IO | 32BIT_ASSIGNED | FASTRANGE/BIPARTITE)"
+      },
+      "compile_flags": "PH_ONLINE_JIT_COMPILE_FLAG_STRICT_VECTOR_WIDTH",
+      "vector_widths_tested": [
+        1,
+        4,
+        8,
+        16
+      ],
+      "timing_protocol": "1 warmup sample + 9 timed samples of 8 full passes per sample (248,128 queries/sample at N=31,016)"
+    }
+  }
+}

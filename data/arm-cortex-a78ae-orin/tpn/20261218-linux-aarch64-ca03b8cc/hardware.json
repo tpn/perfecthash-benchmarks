@@ -1,0 +1,14 @@
+{
+  "platform_slug": "arm-cortex-a78ae-orin",
+  "cpu_model": "NVIDIA Jetson Orin Nano (ARM Cortex-A78AE)",
+  "microarchitecture": "ARMv8.2-A Cortex-A78AE (NEON)",
+  "os": "Linux",
+  "arch": "aarch64",
+  "logical_cpus": 6,
+  "physical_cpus": 6,
+  "l1d_cache_bytes": 65536,
+  "l2_cache_bytes": 262144,
+  "l3_cache_bytes": 2097152,
+  "max_clock_mhz": 1728.0,
+  "page_size_bytes": 4096
+}

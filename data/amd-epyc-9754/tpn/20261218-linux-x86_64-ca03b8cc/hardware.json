@@ -1,0 +1,14 @@
+{
+  "platform_slug": "amd-epyc-9754",
+  "cpu_model": "AMD EPYC 9754",
+  "microarchitecture": "AMD Zen 4c (Bergamo, AVX-512)",
+  "os": "Linux",
+  "arch": "x86_64",
+  "logical_cpus": 512,
+  "physical_cpus": 256,
+  "l1d_cache_bytes": 32768,
+  "l2_cache_bytes": 1048576,
+  "l3_cache_bytes": 16777216,
+  "max_clock_mhz": 3102.7,
+  "page_size_bytes": 4096
+}
