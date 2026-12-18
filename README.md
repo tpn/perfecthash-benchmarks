@@ -43,14 +43,20 @@ An order-preserving `Chm01` perfect hash lookup (`Index(Key) = (Table[v1] + Tabl
 | 2 | **[Intel Core i9-14900K](data/intel-core-i9-14900k/tpn/20261218-windows-x86_64-ca03b8cc)** | Windows (`x86_64`) | **`0.444`** | **`2.25`** | `MultiplyXorShiftMultiplyRX` · `AOT_CPP_Native_Scalar` (Clang 22.1.3) | `1.072` (54 µs) | `0.285` (`3.51`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
 | 3 | **[Apple M1](data/apple-m1/tpn/20261218-macos-arm64-ca03b8cc)** | macOS (`arm64`) | **`0.472`** | **`2.12`** | `MultiplyShiftRX` · `RawDog_SIMD` (RawDog JIT) | `0.472` (18 µs) | `0.106` (`9.42`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
 | 4 | **[ARM Cortex-X925 (DGX Spark GB10)](data/arm-cortex-x925-gb10/tpn/20261218-linux-aarch64-ca03b8cc)** | Linux (`aarch64`) | **`0.514`** | **`1.94`** | `MultiplyShiftRX` · `RawDog_SIMD` (RawDog JIT) | `0.514` (31 µs) | `0.092` (`10.88`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
-| 5 | **[NVIDIA Grace (ARM Neoverse-V2)](data/nvidia-grace-neoverse-v2/tpn/20261218-wsl2-aarch64-ca03b8cc)** | WSL2 (`aarch64`) | **`0.676`** | **`1.48`** | `MultiplyShiftRX` · `RawDog_SIMD` (RawDog JIT) | `0.676` (93 µs) | `0.165` (`6.05`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
-| 6 | **[NVIDIA Grace (ARM Neoverse-V2)](data/nvidia-grace-neoverse-v2/tpn/20261218-windows-arm64-ca03b8cc)** | Windows (`arm64`) | **`0.676`** | **`1.48`** | `MultiplyShiftRX` · `RawDog_SIMD` (RawDog JIT) | `0.676` (566 µs) | `0.168` (`5.94`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
-| 7 | **[AMD Ryzen Threadripper PRO 7975WX](data/amd-threadripper-pro-7975wx/tpn/20261218-windows-x86_64-ca03b8cc)** | Windows (`x86_64`) | **`0.679`** | **`1.47`** | `MultiplyXorShiftMultiplyRX` · `RawDog_SIMD` (RawDog JIT) | `0.679` (125 µs) | `0.074` (`13.52`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
-| 8 | **[AMD Ryzen Threadripper PRO 7975WX](data/amd-threadripper-pro-7975wx/tpn/20261218-linux-x86_64-ca03b8cc)** | Linux (`x86_64`) | **`0.726`** | **`1.38`** | `MultiplyXorShiftMultiplyRX` · `RawDog_SIMD` (RawDog JIT) | `0.726` (49 µs) | `0.084` (`11.91`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
-| 9 | **[Intel Xeon W-2275](data/intel-xeon-w-2275/tpn/20261217-linux-x86_64-7481eea2)** | Linux (`x86_64`) | **`0.831`** | **`1.20`** | `MultiplyShiftRX` · `AOT_CPP_Portable_Batch` (GCC 15.2.0) | `0.939` (28 µs) | `0.186` (`5.37`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
-| 10 | **[ARM Cortex-A725 (DGX Spark GB10)](data/arm-cortex-a725-gb10/tpn/20261218-linux-aarch64-ca03b8cc)** | Linux (`aarch64`) | **`1.215`** | **`0.82`** | `MultiplyXorShiftMultiplyRX` · `RawDog_SIMD` (RawDog JIT) | `1.215` (73 µs) | `0.316` (`3.17`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
-| 11 | **[Intel Xeon E5-2698 v4](data/intel-xeon-e5-2698-v4/tpn/20261217-linux-x86_64-7481eea2)** | Linux (`x86_64`) | **`1.592`** | **`0.63`** | `MultiplyShiftRX` · `AOT_CPP_Native_Scalar` (GCC 14.2.0) | `1.956` (54 µs) | `0.453` (`2.21`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
-| 12 | **[Broadcom BCM2712 (ARM Cortex-A76, Pi 5)](data/arm-cortex-a76-bcm2712/tpn/20261218-linux-aarch64-ca03b8cc)** | Linux (`aarch64`) | **`2.153`** | **`0.46`** | `MultiplyShiftRX` · `AOT_Rust_Inline` (rustc 1.63.0) | — | — | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
+| 5 | **[Intel Xeon Platinum 8570](data/intel-xeon-platinum-8570/tpn/20261218-linux-x86_64-ca03b8cc)** | Linux (`x86_64`) | **`0.591`** | **`1.69`** | `XorShiftMultiplyRX` · `AOT_Rust_Inline` (rustc 1.87.0) | `0.624` (36 µs) | `0.122` (`8.18`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
+| 6 | **[Intel Xeon Platinum 8568CXL](data/intel-xeon-platinum-8568cxl/tpn/20261218-linux-x86_64-ca03b8cc)** | Linux (`x86_64`) | **`0.620`** | **`1.61`** | `MultiplyShiftRX` · `RawDog_SIMD` (RawDog JIT) | `0.620` (39 µs) | `0.118` (`8.48`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
+| 7 | **[Intel Xeon 6980P](data/intel-xeon-6980p/tpn/20261218-linux-x86_64-ca03b8cc)** | Linux (`x86_64`) | **`0.640`** | **`1.56`** | `MultiplyShiftRX` · `RawDog_SIMD` (RawDog JIT) | `0.640` (74 µs) | `0.139` (`7.19`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
+| 8 | **[NVIDIA Grace (ARM Neoverse-V2)](data/nvidia-grace-neoverse-v2/tpn/20261218-wsl2-aarch64-ca03b8cc)** | WSL2 (`aarch64`) | **`0.676`** | **`1.48`** | `MultiplyShiftRX` · `RawDog_SIMD` (RawDog JIT) | `0.676` (93 µs) | `0.165` (`6.05`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
+| 9 | **[NVIDIA Grace (ARM Neoverse-V2)](data/nvidia-grace-neoverse-v2/tpn/20261218-windows-arm64-ca03b8cc)** | Windows (`arm64`) | **`0.676`** | **`1.48`** | `MultiplyShiftRX` · `RawDog_SIMD` (RawDog JIT) | `0.676` (566 µs) | `0.168` (`5.94`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
+| 10 | **[AMD Ryzen Threadripper PRO 7975WX](data/amd-threadripper-pro-7975wx/tpn/20261218-windows-x86_64-ca03b8cc)** | Windows (`x86_64`) | **`0.679`** | **`1.47`** | `MultiplyXorShiftMultiplyRX` · `RawDog_SIMD` (RawDog JIT) | `0.679` (125 µs) | `0.074` (`13.52`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
+| 11 | **[NVIDIA Grace (ARM Neoverse-V2)](data/nvidia-grace-neoverse-v2/tpn/20261218-linux-aarch64-ca03b8cc)** | Linux (`aarch64`) | **`0.682`** | **`1.47`** | `MultiplyShiftR` · `RawDog_SIMD` (RawDog JIT) | `0.682` (70 µs) | `0.159` (`6.28`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
+| 12 | **[AMD Ryzen Threadripper PRO 7975WX](data/amd-threadripper-pro-7975wx/tpn/20261218-linux-x86_64-ca03b8cc)** | Linux (`x86_64`) | **`0.726`** | **`1.38`** | `MultiplyXorShiftMultiplyRX` · `RawDog_SIMD` (RawDog JIT) | `0.726` (49 µs) | `0.084` (`11.91`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
+| 13 | **[Intel Xeon W-2275](data/intel-xeon-w-2275/tpn/20261217-linux-x86_64-7481eea2)** | Linux (`x86_64`) | **`0.831`** | **`1.20`** | `MultiplyShiftRX` · `AOT_CPP_Portable_Batch` (GCC 15.2.0) | `0.939` (28 µs) | `0.186` (`5.37`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
+| 14 | **[AMD EPYC 9754](data/amd-epyc-9754/tpn/20261218-linux-x86_64-ca03b8cc)** | Linux (`x86_64`) | **`1.065`** | **`0.94`** | `MultiplyXorShiftMultiplyRX` · `RawDog_SIMD` (RawDog JIT) | `1.065` (128 µs) | `0.122` (`8.22`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
+| 15 | **[ARM Cortex-A725 (DGX Spark GB10)](data/arm-cortex-a725-gb10/tpn/20261218-linux-aarch64-ca03b8cc)** | Linux (`aarch64`) | **`1.215`** | **`0.82`** | `MultiplyXorShiftMultiplyRX` · `RawDog_SIMD` (RawDog JIT) | `1.215` (73 µs) | `0.316` (`3.17`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
+| 16 | **[Intel Xeon E5-2698 v4](data/intel-xeon-e5-2698-v4/tpn/20261217-linux-x86_64-7481eea2)** | Linux (`x86_64`) | **`1.592`** | **`0.63`** | `MultiplyShiftRX` · `AOT_CPP_Native_Scalar` (GCC 14.2.0) | `1.956` (54 µs) | `0.453` (`2.21`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
+| 17 | **[Broadcom BCM2712 (ARM Cortex-A76, Pi 5)](data/arm-cortex-a76-bcm2712/tpn/20261218-linux-aarch64-ca03b8cc)** | Linux (`aarch64`) | **`2.153`** | **`0.46`** | `MultiplyShiftRX` · `AOT_Rust_Inline` (rustc 1.63.0) | — | — | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
+| 18 | **[NVIDIA Jetson Orin Nano (ARM Cortex-A78AE)](data/arm-cortex-a78ae-orin/tpn/20261218-linux-aarch64-ca03b8cc)** | Linux (`aarch64`) | **`2.799`** | **`0.36`** | `MultiplyShiftRX` · `AOT_CPP_Portable_Scalar` (GCC 13.3.0) | `2.871` (130 µs) | `0.691` (`1.45`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
 
 ### 2. All 6 Curated Hash Functions (`31K` Lookup, `ns/key` — Lower Is Faster)
 
@@ -60,14 +66,20 @@ An order-preserving `Chm01` perfect hash lookup (`Index(Key) = (Table[v1] + Tabl
 | **Intel Core i9-14900K** (Windows) | `0.669` | `0.854` | `0.821` | `1.132` | **`0.444`** | `0.489` | `3.261` |
 | **Apple M1** (macOS) | **`0.472`** | `0.494` | `0.517` | `0.529` | `0.558` | `0.571` | `2.852` |
 | **ARM Cortex-X925 (DGX Spark GB10)** (Linux) | **`0.514`** | `0.515` | `0.528` | `0.526` | `0.528` | `0.535` | `2.558` |
+| **Intel Xeon Platinum 8570** (Linux) | `0.624` | `0.632` | **`0.591`** | `0.660` | `0.596` | `0.628` | `2.161` |
+| **Intel Xeon Platinum 8568CXL** (Linux) | **`0.620`** | `0.658` | `0.680` | `0.712` | `0.797` | `0.819` | `2.155` |
+| **Intel Xeon 6980P** (Linux) | **`0.640`** | `0.679` | `0.701` | `0.730` | `0.819` | `0.839` | `2.029` |
 | **NVIDIA Grace (ARM Neoverse-V2)** (WSL2) | **`0.676`** | `0.684` | `0.715` | `0.704` | `0.723` | `0.761` | `3.145` |
 | **NVIDIA Grace (ARM Neoverse-V2)** (Windows) | **`0.676`** | `0.681` | `0.711` | `0.708` | `0.730` | `0.751` | `3.426` |
 | **AMD Ryzen Threadripper PRO 7975WX** (Windows) | `0.686` | `0.703` | `0.709` | `0.706` | **`0.679`** | `0.709` | `1.259` |
+| **NVIDIA Grace (ARM Neoverse-V2)** (Linux) | `0.686` | **`0.682`** | `0.710` | `0.711` | `0.730` | `0.752` | `3.155` |
 | **AMD Ryzen Threadripper PRO 7975WX** (Linux) | `0.746` | `0.753` | `0.753` | `0.736` | **`0.726`** | `0.756` | `1.502` |
 | **Intel Xeon W-2275** (Linux) | **`0.831`** | `0.832` | `0.991` | `0.975` | `1.136` | `1.077` | `2.533` |
+| **AMD EPYC 9754** (Linux) | `1.095` | `1.098` | `1.097` | `1.098` | **`1.065`** | `1.101` | `2.104` |
 | **ARM Cortex-A725 (DGX Spark GB10)** (Linux) | `1.241` | `1.239` | `1.248` | `1.254` | **`1.215`** | `1.261` | `4.757` |
 | **Intel Xeon E5-2698 v4** (Linux) | **`1.592`** | `1.598` | `2.020` | `1.762` | `2.390` | `2.082` | `4.883` |
 | **Broadcom BCM2712 (ARM Cortex-A76, Pi 5)** (Linux) | **`2.153`** | `2.167` | `2.195` | `2.494` | `2.877` | `2.972` | `10.610` |
+| **NVIDIA Jetson Orin Nano (ARM Cortex-A78AE)** (Linux) | **`2.799`** | `2.807` | `3.109` | `3.133` | `3.211` | `3.335` | `9.407` |
 
 ### 3. Online `< 60 µs` JIT Only (`RawDog` SIMD / `LLVM` MCJIT, `ns/key`)
 
@@ -76,14 +88,20 @@ An order-preserving `Chm01` perfect hash lookup (`Index(Key) = (Table[v1] + Tabl
 | **AMD EPYC 9575F** (Linux) | **`0.417`** | `0.419` | `0.423` | `0.429` | `0.440` | `0.446` | `27.0 µs` |
 | **Apple M1** (macOS) | **`0.472`** | `0.494` | `0.517` | `0.529` | `0.558` | `0.571` | `17.8 µs` |
 | **ARM Cortex-X925 (DGX Spark GB10)** (Linux) | **`0.514`** | `0.515` | `0.528` | `0.526` | `0.528` | `0.535` | `31.2 µs` |
+| **Intel Xeon Platinum 8568CXL** (Linux) | **`0.620`** | `0.658` | `0.680` | `0.712` | `0.797` | `0.819` | `38.8 µs` |
+| **Intel Xeon Platinum 8570** (Linux) | **`0.624`** | `0.660` | `0.680` | `0.714` | `0.800` | `0.822` | `36.4 µs` |
+| **Intel Xeon 6980P** (Linux) | **`0.640`** | `0.679` | `0.701` | `0.730` | `0.819` | `0.839` | `73.7 µs` |
 | **NVIDIA Grace (ARM Neoverse-V2)** (WSL2) | **`0.676`** | `0.684` | `0.715` | `0.704` | `0.723` | `0.761` | `92.6 µs` |
 | **NVIDIA Grace (ARM Neoverse-V2)** (Windows) | **`0.676`** | `0.681` | `0.711` | `0.708` | `0.730` | `0.751` | `565.5 µs` |
 | **AMD Ryzen Threadripper PRO 7975WX** (Windows) | `0.698` | `0.703` | `0.709` | `0.706` | **`0.679`** | `0.709` | `125.3 µs` |
+| **NVIDIA Grace (ARM Neoverse-V2)** (Linux) | `0.686` | **`0.682`** | `0.710` | `0.711` | `0.730` | `0.752` | `70.0 µs` |
 | **AMD Ryzen Threadripper PRO 7975WX** (Linux) | `0.746` | `0.753` | `0.753` | `0.751` | **`0.726`** | `0.756` | `48.9 µs` |
 | **Intel Xeon W-2275** (Linux) | **`0.939`** | `0.993` | `0.991` | `1.018` | `1.136` | `1.121` | `28.1 µs` |
+| **AMD EPYC 9754** (Linux) | `1.095` | `1.098` | `1.097` | `1.098` | **`1.065`** | `1.101` | `128.1 µs` |
 | **Intel Core i9-14900K** (Windows) | **`1.072`** | `1.180` | `1.167` | `1.182` | `1.159` | `1.204` | `54.4 µs` |
 | **ARM Cortex-A725 (DGX Spark GB10)** (Linux) | `1.241` | `1.239` | `1.248` | `1.254` | **`1.215`** | `1.261` | `73.0 µs` |
 | **Intel Xeon E5-2698 v4** (Linux) | **`1.956`** | `2.086` | `2.122` | `2.164` | `2.390` | `2.341` | `54.2 µs` |
+| **NVIDIA Jetson Orin Nano (ARM Cortex-A78AE)** (Linux) | **`2.871`** | `2.920` | `3.109` | `3.133` | `3.211` | `3.335` | `130.1 µs` |
 
 ### 4. Longitudinal Revision & Compiler History (Platforms with Multiple Runs)
 

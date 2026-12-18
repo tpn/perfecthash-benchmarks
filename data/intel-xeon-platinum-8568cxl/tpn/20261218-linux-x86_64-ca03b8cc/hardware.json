@@ -1,0 +1,14 @@
+{
+  "platform_slug": "intel-xeon-platinum-8568cxl",
+  "cpu_model": "Intel Xeon Platinum 8568CXL",
+  "microarchitecture": "Intel Emerald Rapids (AVX-512)",
+  "os": "Linux",
+  "arch": "x86_64",
+  "logical_cpus": 192,
+  "physical_cpus": 96,
+  "l1d_cache_bytes": 49152,
+  "l2_cache_bytes": 2097152,
+  "l3_cache_bytes": 314572800,
+  "max_clock_mhz": 4000.0,
+  "page_size_bytes": 4096
+}

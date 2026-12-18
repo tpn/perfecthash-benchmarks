@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "platform_slug": "intel-xeon-platinum-8570",
+  "cpu_display": "Intel Xeon Platinum 8570",
+  "os": "Linux",
+  "arch": "x86_64",
+  "affinity": "32",
+  "github_user": "tpn",
+  "submitted_utc": "2026-12-18T18:01:46Z",
+  "perfecthash_commit": "ca03b8ccd5edf35497c3cecf240fe3545202e1de",
+  "perfecthash_short_commit": "ca03b8cc",
+  "perfecthash_applied_patches": [],
+  "benchmarks_repo_commit": "9d4645280cb40dd36ce648874d609347528274f0",
+  "manifest_sha256": "3f1f749b959538c39dbe1c580849f0e8a4fcb695e0a10f430677879331c32840",
+  "cxx_compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "rust_compiler": "rustc 1.87.0 (17067e9ac 2025-05-09)",
+  "llvm_mcjit_enabled": true,
+  "measured_rows": 927
+}

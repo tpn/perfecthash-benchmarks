@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "platform_slug": "arm-cortex-a78ae-orin",
+  "cpu_display": "NVIDIA Jetson Orin Nano (ARM Cortex-A78AE)",
+  "os": "Linux",
+  "arch": "aarch64",
+  "affinity": "2",
+  "github_user": "tpn",
+  "submitted_utc": "2026-12-18T18:00:32Z",
+  "perfecthash_commit": "ca03b8ccd5edf35497c3cecf240fe3545202e1de",
+  "perfecthash_short_commit": "ca03b8cc",
+  "perfecthash_applied_patches": [],
+  "benchmarks_repo_commit": "9d4645280cb40dd36ce648874d609347528274f0",
+  "manifest_sha256": "3f1f749b959538c39dbe1c580849f0e8a4fcb695e0a10f430677879331c32840",
+  "cxx_compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0 (-mcpu=cortex-a78ae)",
+  "rust_compiler": null,
+  "llvm_mcjit_enabled": false,
+  "measured_rows": 730
+}
