@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "perfecthash_source": {
+    "repo_url": "https://github.com/tpn/perfecthash.git",
+    "requested_ref": "ca03b8ccd5edf35497c3cecf240fe3545202e1de",
+    "git_commit": "ca03b8ccd5edf35497c3cecf240fe3545202e1de",
+    "git_short_commit": "ca03b8cc",
+    "applied_patches": []
+  },
+  "benchmarks_repo_commit": "d0daf8881ce72f5f5e1963be6dedea68caa7ba31",
+  "compilers_and_tools": {
+    "c_compiler": "cc (Debian 12.2.0-14+deb12u1) 12.2.0 (-mcpu=cortex-a76)",
+    "cxx_compiler": "c++ (Debian 12.2.0-14+deb12u1) 12.2.0 (-mcpu=cortex-a76)",
+    "rust_compiler": "rustc 1.63.0 (-C opt-level=3 -C target-cpu=cortex-a76)",
+    "cmake": "cmake version 3.28.3 (cross/off-host AOT cortex-a76)",
+    "ninja": "1.11.1",
+    "llvm_mcjit_version": null,
+    "llvm_mcjit_enabled": false,
+    "python": "Python 3.11 (Debian bookworm aarch64)"
+  },
+  "cmake_configuration": {
+    "configure_cmd": [
+      "cmake",
+      "-S",
+      "<ph_src>",
+      "-B",
+      "<ph_build>",
+      "-G",
+      "Ninja",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DPERFECTHASH_USE_CUDA=OFF",
+      "-DPERFECTHASH_BUILD_EXES=OFF",
+      "-DPERFECTHASH_ENABLE_TESTS=OFF"
+    ],
+    "build_cmd": [
+      "cmake",
+      "--build",
+      "<ph_build>",
+      "--config",
+      "Release",
+      "--parallel",
+      "6",
+      "--target",
+      "PerfectHashOnline",
+      "extra",
+      "online"
+    ]
+  },
+  "aot_compilations": {
+    "C": {
+      "file": "liblookup.so",
+      "compiler": "cc (Debian 12.2.0-14+deb12u1) 12.2.0",
+      "cmd": [
+        "cc",
+        "-std=c11",
+        "-O3",
+        "-mcpu=cortex-a76",
+        "-fPIC",
+        "-shared",
+        "-I",
+        "/work/stage/aot/tmp92jtfvyp",
+        "/work/suite/aot/lookup.c",
+        "-o",
+        "/work/stage/aot/liblookup.so"
+      ],
+      "compile_unit_us": 79716.822
+    },
+    "Native": {
+      "file": "cpp-native",
+      "compiler": "c++ (Debian 12.2.0-14+deb12u1) 12.2.0",
+      "cmd": [
+        "c++",
+        "-std=c++17",
+        "-O3",
+        "-mcpu=cortex-a76",
+        "-I",
+        "/work/stage/aot/tmp92jtfvyp",
+        "-I",
+        "/work/fixtures",
+        "/work/suite/aot/driver.cpp",
+        "-ldl",
+        "-o",
+        "/work/stage/aot/cpp-native"
+      ],
+      "compile_unit_us": 819809.439
+    },
+    "Portable": {
+      "file": "cpp-portable",
+      "compiler": "c++ (Debian 12.2.0-14+deb12u1) 12.2.0",
+      "cmd": [
+        "c++",
+        "-std=c++17",
+        "-O3",
+        "-DAOT_PORTABLE",
+        "-I",
+        "/work/stage/aot/tmp92jtfvyp",
+        "-I",
+        "/work/fixtures",
+        "/work/suite/aot/driver.cpp",
+        "-ldl",
+        "-o",
+        "/work/stage/aot/cpp-portable"
+      ],
+      "compile_unit_us": 860200.147
+    },
+    "ScalarStore": {
+      "file": "cpp-scalarstore",
+      "compiler": "c++ (Debian 12.2.0-14+deb12u1) 12.2.0",
+      "cmd": [
+        "c++",
+        "-std=c++17",
+        "-O3",
+        "-mcpu=cortex-a76",
+        "-DAOT_SCALAR_STORE",
+        "-fno-tree-vectorize",
+        "-fno-tree-slp-vectorize",
+        "-I",
+        "/work/stage/aot/tmp92jtfvyp",
+        "-I",
+        "/work/fixtures",
+        "/work/suite/aot/driver.cpp",
+        "-ldl",
+        "-o",
+        "/work/stage/aot/cpp-scalarstore"
+      ],
+      "compile_unit_us": 602578.129
+    },
+    "Rust": {
+      "file": "libinline.so",
+      "compiler": "rustc 1.63.0",
+      "cmd": [
+        "rustc",
+        "--crate-name",
+        "ph_aot",
+        "--edition=2021",
+        "--crate-type=cdylib",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "target-cpu=cortex-a76",
+        "/work/stage/aot/tmp92jtfvyp/inline.rs",
+        "-o",
+        "/work/stage/aot/libinline.so"
+      ],
+      "compile_unit_us": 353472.246
+    }
+  },
+  "benchmark_invocations": {
+    "cpu_pinning_prefix": [
+      "nice",
+      "-n",
+      "10",
+      "taskset",
+      "-c",
+      "3"
+    ],
+    "affinity": "3",
+    "aot_stage_cmd": [
+      "nice",
+      "-n",
+      "10",
+      "taskset",
+      "-c",
+      "3",
+      "python3",
+      "-B",
+      "<harness>/aot/run.py",
+      "<fixtures>",
+      "<aot_build>"
+    ],
+    "online_rawdog_stage_cmd": null,
+    "online_llvm_stage_cmd": null,
+    "extra_stage_cmd": [
+      "nice",
+      "-n",
+      "10",
+      "taskset",
+      "-c",
+      "3",
+      "<ph_build>/bin/extra",
+      "lookup",
+      "<fixtures>"
+    ],
+    "online_api_parameters": {
+      "deterministic_rng_seed": "0x2021050819811025",
+      "max_concurrency": 1,
+      "create_flags_tested": {
+        "0x04": "ClassicPow2 16-bit (PH_ONLINE_JIT_CREATE_FLAG_NO_FILE_IO)",
+        "0x0C": "ClassicPow2 32-bit (NO_FILE_IO | 32BIT_ASSIGNED)",
+        "0x24": "BipartiteFastRange 16-bit (NO_FILE_IO | FASTRANGE/BIPARTITE)",
+        "0x2C": "BipartiteFastRange 32-bit (NO_FILE_IO | 32BIT_ASSIGNED | FASTRANGE/BIPARTITE)"
+      },
+      "compile_flags": "PH_ONLINE_JIT_COMPILE_FLAG_STRICT_VECTOR_WIDTH",
+      "vector_widths_tested": [
+        1,
+        4,
+        8,
+        16
+      ],
+      "timing_protocol": "1 warmup sample + 9 timed samples of 8 full passes per sample (248,128 queries/sample at N=31,016)"
+    }
+  }
+}

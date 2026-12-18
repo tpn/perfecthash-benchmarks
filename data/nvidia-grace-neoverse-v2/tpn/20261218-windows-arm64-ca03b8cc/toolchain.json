@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "perfecthash_source": {
+    "repo_url": "https://github.com/tpn/perfecthash.git",
+    "requested_ref": "ca03b8ccd5edf35497c3cecf240fe3545202e1de",
+    "git_commit": "ca03b8ccd5edf35497c3cecf240fe3545202e1de",
+    "git_short_commit": "ca03b8cc",
+    "applied_patches": []
+  },
+  "benchmarks_repo_commit": "d0daf8881ce72f5f5e1963be6dedea68caa7ba31",
+  "compilers_and_tools": {
+    "c_compiler": "clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)",
+    "cxx_compiler": "clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)",
+    "rust_compiler": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+    "cmake": "cmake version 4.4.4",
+    "ninja": "Ninja (WinGet)",
+    "llvm_mcjit_version": "23.1.6",
+    "llvm_mcjit_enabled": true,
+    "python": "Python 3.13.18 (Windows ARM64)"
+  },
+  "cmake_configuration": {
+    "configure_cmd": [
+      "cmake",
+      "-G",
+      "Ninja",
+      "-S",
+      "<ph_src>",
+      "-B",
+      "<ph_build>",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_C_COMPILER=cl",
+      "-DCMAKE_CXX_COMPILER=cl",
+      "-DPERFECTHASH_BUILD_EXES=OFF",
+      "-DPERFECTHASH_USE_CUDA=OFF",
+      "-DPERFECTHASH_STATIC_LLVM=OFF",
+      "-DPERFECTHASH_ENABLE_LLVM=ON",
+      "-DPERFECTHASH_ENABLE_NATIVE_ARCH=OFF",
+      "-DPERFECTHASH_ENABLE_TESTS=OFF"
+    ],
+    "build_cmd": [
+      "cmake",
+      "--build",
+      "<ph_build>",
+      "--config",
+      "Release",
+      "--parallel",
+      "6",
+      "--target",
+      "PerfectHashOnline",
+      "extra",
+      "online"
+    ]
+  },
+  "aot_compilations": {
+    "C": {
+      "file": "liblookup.dll",
+      "compiler": "clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)",
+      "cmd": [
+        "clang",
+        "-std=c11",
+        "-O3",
+        "-mcpu=native",
+        "-shared",
+        "-I",
+        "<tmp>",
+        "<harness_aot>/lookup.c",
+        "-o",
+        "<aot_build>/liblookup.dll"
+      ],
+      "compile_unit_us": 200933.9
+    },
+    "Native": {
+      "file": "cpp-native.exe",
+      "compiler": "clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)",
+      "cmd": [
+        "clang++",
+        "-std=c++17",
+        "-O3",
+        "-mcpu=native",
+        "-I",
+        "<tmp>",
+        "-I",
+        "<fixtures>",
+        "<harness_aot>/driver.cpp",
+        "-o",
+        "<aot_build>/cpp-native.exe"
+      ],
+      "compile_unit_us": 1774046.6
+    },
+    "Portable": {
+      "file": "cpp-portable.exe",
+      "compiler": "clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)",
+      "cmd": [
+        "clang++",
+        "-std=c++17",
+        "-O3",
+        "-DAOT_PORTABLE",
+        "-I",
+        "<tmp>",
+        "-I",
+        "<fixtures>",
+        "<harness_aot>/driver.cpp",
+        "-o",
+        "<aot_build>/cpp-portable.exe"
+      ],
+      "compile_unit_us": 1589413.0
+    },
+    "ScalarStore": {
+      "file": "cpp-scalarstore.exe",
+      "compiler": "clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)",
+      "cmd": [
+        "clang++",
+        "-std=c++17",
+        "-O3",
+        "-mcpu=native",
+        "-DAOT_SCALAR_STORE",
+        "-fno-tree-vectorize",
+        "-fno-tree-slp-vectorize",
+        "-I",
+        "<tmp>",
+        "-I",
+        "<fixtures>",
+        "<harness_aot>/driver.cpp",
+        "-o",
+        "<aot_build>/cpp-scalarstore.exe"
+      ],
+      "compile_unit_us": 1479622.9
+    },
+    "Rust": {
+      "file": "libinline.dll",
+      "compiler": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+      "cmd": [
+        "rustc",
+        "--crate-name",
+        "ph_aot",
+        "--edition=2021",
+        "--crate-type=cdylib",
+        "-C",
+        "opt-level=3",
+        "-C",
+        "target-cpu=native",
+        "<tmp>/inline.rs",
+        "-o",
+        "<aot_build>/libinline.dll"
+      ],
+      "compile_unit_us": 1101162.8
+    }
+  },
+  "benchmark_invocations": {
+    "cpu_pinning_prefix": [],
+    "affinity": "default",
+    "aot_stage_cmd": [
+      "python3",
+      "-B",
+      "<harness>/aot/run.py",
+      "<fixtures>",
+      "<aot_build>"
+    ],
+    "online_rawdog_stage_cmd": [
+      "<ph_build>/bin/online",
+      "<fixtures>",
+      "0",
+      "47",
+      "raw"
+    ],
+    "online_llvm_stage_cmd": [
+      "<ph_build>/bin/online",
+      "<fixtures>",
+      "0",
+      "47",
+      "llvm"
+    ],
+    "extra_stage_cmd": [
+      "<ph_build>/bin/extra",
+      "bench",
+      "<fixtures>"
+    ],
+    "online_api_parameters": {
+      "deterministic_rng_seed": "0x2021050819811025",
+      "max_concurrency": 1,
+      "create_flags_tested": {
+        "0x04": "ClassicPow2 16-bit (PH_ONLINE_JIT_CREATE_FLAG_NO_FILE_IO)",
+        "0x0C": "ClassicPow2 32-bit (NO_FILE_IO | 32BIT_ASSIGNED)",
+        "0x24": "BipartiteFastRange 16-bit (NO_FILE_IO | FASTRANGE/BIPARTITE)",
+        "0x2C": "BipartiteFastRange 32-bit (NO_FILE_IO | 32BIT_ASSIGNED | FASTRANGE/BIPARTITE)"
+      },
+      "compile_flags": "PH_ONLINE_JIT_COMPILE_FLAG_STRICT_VECTOR_WIDTH",
+      "vector_widths_tested": [
+        1,
+        4,
+        8,
+        16
+      ],
+      "timing_protocol": "1 warmup sample + 9 timed samples of 8 full passes per sample (248,128 queries/sample at N=31,016)"
+    }
+  }
+}

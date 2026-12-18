@@ -1,0 +1,14 @@
+{
+  "platform_slug": "intel-xeon-w-2275",
+  "cpu_model": "Intel Xeon W-2275",
+  "microarchitecture": "Intel Cascade Lake-W (AVX-512)",
+  "os": "Linux",
+  "arch": "x86_64",
+  "logical_cpus": 28,
+  "physical_cpus": 14,
+  "l1d_cache_bytes": 32768,
+  "l2_cache_bytes": 1048576,
+  "l3_cache_bytes": 20185088,
+  "max_clock_mhz": 4600.0,
+  "page_size_bytes": 4096
+}
