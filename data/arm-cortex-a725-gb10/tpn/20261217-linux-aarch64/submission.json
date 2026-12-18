@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "platform_slug": "arm-cortex-a725-gb10",
+  "cpu_display": "ARM Cortex-A725 (DGX Spark GB10)",
+  "os": "Linux",
+  "arch": "aarch64",
+  "affinity": "0",
+  "github_user": "tpn",
+  "submitted_utc": "2026-12-18T06:00:00Z",
+  "perfecthash_commit": "7481eea259da69a99d1c79136a0c17fc491a28fa",
+  "manifest_sha256": "1bcdaa36333f18030066b1d42563ec35312bfe5fc09238e5c34c66160b34f80f",
+  "measured_rows": 831
+}
