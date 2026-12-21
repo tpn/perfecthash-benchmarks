@@ -1,0 +1,2 @@
+# The fixture digest must be identical in Linux and Windows checkouts.
+/harness/manifest/manifest.json text eol=lf

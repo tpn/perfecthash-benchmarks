@@ -17,20 +17,12 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parents[1] / "scripts"))
+from benchmark_paths import sanitize_path_str as sanitize_arg  # noqa: E402
+
 HASHES = ("MultiplyShiftR", "MultiplyShiftRX", "Mulshrolate2RX", "Mulshrolate4RX",
           "XorShiftMultiplyRX", "MultiplyXorShiftMultiplyRX")
 GRAPHS = ("ClassicPow2", "BipartiteFastRange")
-
-
-def sanitize_arg(arg: str, replacements: list[tuple[str, str]]) -> str:
-    out = str(arg)
-    for src, dst in sorted(replacements, key=lambda kv: len(kv[0]), reverse=True):
-        if src:
-            out = out.replace(src, dst)
-            out = out.replace(src.replace("\\", "/"), dst)
-    out = re.sub(r"(/Users|/home)/[^/\s]+", r"\1/<user>", out)
-    out = re.sub(r"[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s]+", r"C:/Users/<user>", out)
-    return out
 
 
 def generate(cases, tmp):

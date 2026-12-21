@@ -16,9 +16,12 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
-#include <windows.h>
+#include "../windows_cpu.h"
 #else
 #include <dlfcn.h>
+#endif
+#ifdef __linux__
+#include "../linux_cpu.h"
 #endif
 
 using Clock = std::chrono::steady_clock;
@@ -94,14 +97,23 @@ template<typename Run, typename Check>
 static void measure(const Case &c, const std::string &tier, const char *isa,
                     bool scalar, bool verify, Run run, Check check) {
     long long ns[samples]{};
+#if defined(_WIN32) || defined(__linux__)
+    CPU_SAMPLE cpuSamples[samples];
+#endif
     for (int sample = -1; sample < (verify ? 0 : samples); ++sample) {
         for (int rep = 0; rep < repeats; ++rep) {
             if (sample < 0) {
                 run();
             } else {
+#if defined(_WIN32) || defined(__linux__)
+                if (rep == 0) ReadBenchCpu(&cpuSamples[sample].Before);
+#endif
                 const auto start = Clock::now();
                 run();
                 const auto end = Clock::now();
+#if defined(_WIN32) || defined(__linux__)
+                if (rep == repeats - 1) ReadBenchCpu(&cpuSamples[sample].After);
+#endif
                 ns[sample] += std::chrono::duration_cast<std::chrono::nanoseconds>(
                                   end - start).count();
             }
@@ -118,7 +130,11 @@ static void measure(const Case &c, const std::string &tier, const char *isa,
         if (ns[i] <= 0) throw std::runtime_error("clock resolution too low");
         std::cout << (i ? "," : "") << ns[i];
     }
-    std::cout << "]}" << std::endl;
+    std::cout << "]";
+#if defined(_WIN32) || defined(__linux__)
+    if (!verify) PrintBenchCpu(cpuSamples, samples);
+#endif
+    std::cout << "}" << std::endl;
 }
 
 template<typename Element>
@@ -174,6 +190,9 @@ static void run_case(const Case &c, const std::string &base, const Library &dso,
 int main(int argc, char **argv) try {
     if (argc < 3 || argc > 5) throw std::runtime_error("run via run.py");
     const bool verify = std::string(argv[1]) == "--verify-only";
+#ifdef _WIN32
+    if (!verify) ConfigureWindowsCpu();
+#endif
     Library dso(argc > 3 ? argv[3] : nullptr);
     Library rust(argc > 4 ? argv[4] : nullptr);
 #if !defined(AOT_SCALAR_STORE) && !defined(AOT_PORTABLE)

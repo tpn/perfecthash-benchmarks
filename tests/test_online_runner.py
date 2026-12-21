@@ -1,0 +1,107 @@
+# Copyright (c) 2026 Trent Nelson
+# SPDX-License-Identifier: Apache-2.0
+"""Check optional LLVM build and execution decisions through the runner."""
+import io
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import run_benchmark as runner  # noqa: E402
+
+RAW = '{"tier":"RawDog_SIMD","status":"ok"}\n'
+UNSUPPORTED = '{"tier":"LLVM_MCJIT_Batch","status":"unsupported"}\n'
+
+
+class ReachedExtra(Exception):
+    """Stop after the runner writes online.jsonl."""
+
+
+class OnlineRunnerTests(unittest.TestCase):
+    def run_online(self, *, build_status=0, parity_failure=False, release=False, lookup_only=False):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        root = Path(directory.name)
+        lib = "bin/Release/PerfectHashLLVM.dll" if release else "lib/libPerfectHashLLVM.so"
+        target = root / ".cache/build-ph" / lib
+        folder = target.parent
+        paths = [folder / "online", folder / "extra", folder / "PerfectHashOnline", target]
+        for name, content in (
+            ("harness/manifest/manifest.json", "[]"),
+            (".cache/build-aot/build.json", "{}"),
+            (".cache/build-ph/benchmark-targets.txt", "\n".join(map(str, paths)) + "\n"),
+            (".cache/build-ph/bin/online", "stale"),
+            (".cache/build-ph/bin/extra", "stale"),
+            (".cache/build-ph/lib/libPerfectHashLLVM.so", ""),
+            (".cache/build-ph/bin/Release/PerfectHashLLVM.dll", ""),
+            ("data/sample/tester/demo/submission.json", "previous"),
+            ("data/sample/tester/demo/raw/online.jsonl", "previous measurements"),
+        ):
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        (root / "harness/extra").mkdir()
+        hw = dict(platform_slug="sample", os="Linux", arch="x86_64")
+        meta = dict(git_commit="a" * 40, git_short_commit="a" * 8)
+        argv = ["run.py", "--github-user", "tester", "--run-id", "demo", "--overwrite-run"]
+
+        if lookup_only:
+            argv.append("--lookup-only")
+
+        def build(cmd, **kwargs):
+            return subprocess.CompletedProcess(cmd, build_status if cmd[-1] == "PerfectHashLLVM" else 0)
+
+        def output(cmd, **kwargs):
+            if cmd[-1] == "raw":
+                self.assertIn(str(paths[0]), cmd)
+                return RAW
+            if cmd[-1] == "llvm":
+                self.assertEqual(build_status, 0, "stale LLVM library invoked")
+                for key in ("PATH", "DYLD_LIBRARY_PATH", "LD_LIBRARY_PATH"):
+                    self.assertEqual(kwargs["env"][key].split(os.pathsep)[0], str(target.parent))
+                if parity_failure:
+                    raise subprocess.CalledProcessError(1, cmd, stderr="parity failure")
+                return UNSUPPORTED
+            if cmd[-2] in ("bench", "lookup"):
+                self.assertIn(str(paths[1]), cmd)
+                raise ReachedExtra
+            return ""
+
+        with (patch.object(runner, "ROOT", root), patch.object(sys, "argv", argv),
+              patch.object(sys, "stderr", io.StringIO()),
+              patch.object(runner, "detect_hardware", return_value=hw),
+              patch.object(runner, "stage_perfecthash_source", return_value=(root / "src", meta)),
+              patch.object(runner, "discover_llvm_cmake_dir", return_value="llvm"),
+              patch.object(subprocess, "run", side_effect=build) as builds,
+              patch.object(subprocess, "check_output", side_effect=output)):
+            with self.assertRaises(subprocess.CalledProcessError if parity_failure else ReachedExtra) as caught:
+                runner.main()
+        requested = any(call.args[0][-1] == "PerfectHashLLVM" for call in builds.call_args_list)
+        self.assertEqual(requested, not lookup_only)
+        previous = root / "data/sample/tester/demo"
+        self.assertEqual((previous / "submission.json").read_text(), "previous")
+        self.assertEqual((previous / "raw/online.jsonl").read_text(), "previous measurements")
+        if lookup_only:
+            self.assertFalse(list((root / "data/.cache").rglob("online.jsonl")))
+        elif parity_failure:
+            self.assertEqual(caught.exception.stderr, "parity failure")
+        else:
+            trace, = (root / "data/.cache").rglob("online.jsonl")
+            return trace.read_text()
+
+    def test_release_layout_and_lookup_only(self):
+        self.assertEqual(self.run_online(release=True), RAW + UNSUPPORTED)
+        self.run_online(lookup_only=True)
+
+    def test_llvm_parity_failure_preserves_submission(self):
+        self.run_online(parity_failure=True)
+
+    def test_unsupported_llvm_rows_are_retained(self):
+        self.assertEqual(self.run_online(), RAW + UNSUPPORTED)
+
+    def test_failed_llvm_build_ignores_stale_library(self):
+        self.assertEqual(self.run_online(build_status=1), RAW)

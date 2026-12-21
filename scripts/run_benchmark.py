@@ -15,10 +15,14 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+from benchmark_paths import sanitize_path_str  # noqa: E402
 from normalize_slug import detect_hardware  # noqa: E402
+from linux_cpu import linux_summary  # noqa: E402
+from windows_cpu import windows_affinity, windows_summary  # noqa: E402
 
 BASELINE_CFG = json.loads((ROOT / "harness/baseline_revision.json").read_text())
 PERFECTHASH_REPO_URL = BASELINE_CFG["repo_url"]
@@ -31,18 +35,6 @@ RESULT_COLS = [
     "ns_per_key", "q1_ns_per_key", "q3_ns_per_key", "min_ns_per_key", "gkeys_per_s",
     "compile_cold_us", "compile_warm_us", "compile_unit_us", "is_winner",
 ]
-
-
-def sanitize_path_str(text: str, replacements: list[tuple[str, str]]) -> str:
-    out = str(text)
-    for src, dst in sorted(replacements, key=lambda kv: len(kv[0]), reverse=True):
-        if src:
-            out = out.replace(src, dst)
-            out = out.replace(src.replace("\\", "/"), dst)
-    out = re.sub(r"(/Users|/home)/[^/\s\"']+", r"\1/<user>", out)
-    out = re.sub(r"[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s\"']+", r"C:/Users/<user>", out)
-    out = re.sub(r"/mnt/[A-Za-z0-9._-]+/[^/\s\"']+", "<mnt_workspace>", out)
-    return out
 
 
 def probe_tool_version(cmd: list[str], replacements: list[tuple[str, str]], multiline: bool = False) -> str | None:
@@ -204,22 +196,6 @@ def extract_cmake_compile_samples(build_dir: Path, replacements: list[tuple[str,
     return samples
 
 
-def find_binary(build_dir: Path, name: str) -> Path:
-    exe = name + (".exe" if os.name == "nt" else "")
-    for cand in (
-        build_dir / "bin" / exe,
-        build_dir / "bin" / "Release" / exe,
-        build_dir / exe,
-        build_dir / "Release" / exe,
-    ):
-        if cand.is_file():
-            return cand
-    found = list(build_dir.rglob(exe))
-    if found:
-        return found[0]
-    raise FileNotFoundError(f"Unable to locate built `{exe}` under {build_dir}")
-
-
 def contract_for(tier: str, hash_name: str) -> str:
     if tier == "HashKeys":
         return "vertex_pairs"
@@ -312,7 +288,10 @@ def assemble_results(
 
 def choose_run_dir(base_user_dir: Path, default_run_id: str, explicit_run_id: str | None, overwrite: bool) -> Path:
     if explicit_run_id:
-        return base_user_dir / explicit_run_id
+        destination = base_user_dir / explicit_run_id
+        if destination.exists() and not overwrite:
+            raise SystemExit(f"Run {explicit_run_id} exists. Choose another ID or use --overwrite-run.")
+        return destination
     cand = base_user_dir / default_run_id
     if overwrite or not cand.exists():
         return cand
@@ -322,12 +301,55 @@ def choose_run_dir(base_user_dir: Path, default_run_id: str, explicit_run_id: st
     return base_user_dir / f"{default_run_id}-r{suffix}"
 
 
+def stage_run(destination: Path) -> Path:
+    """Keep unvalidated samples outside the leaderboard's three-level glob."""
+    cache = destination.parents[2] / ".cache" / "captures"
+    cache.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix="capture-", dir=cache))
+    run = staging / destination.relative_to(destination.parents[2])
+    (run / "raw").mkdir(parents=True)
+    return run
+
+
+def publish_run(run: Path, destination: Path, manifest_sha: str, *, replace: bool) -> None:
+    """Validate all evidence before replacing a previous capture."""
+    from validate_submission import validate_run_dir
+
+    staging = run.parents[2]
+    errors = validate_run_dir(run, manifest_sha, data_root=staging)
+    if errors:
+        raise SystemExit("\n".join(errors))
+
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    previous = staging / ".previous"
+    if destination.exists():
+        if not replace:
+            raise FileExistsError(f"Run already exists at {destination}. Capture retained in {run}")
+        destination.rename(previous)
+    try:
+        run.rename(destination)
+    except OSError:
+        if previous.exists():
+            previous.rename(destination)
+        raise
+    if previous.exists():
+        print(f"Previous capture retained in {previous}", file=sys.stderr)
+    else:
+        run.parent.rmdir()
+        run.parent.parent.rmdir()
+        staging.rmdir()
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--github-user", help="Contributor GitHub username (auto-detected via `gh api user` if omitted)")
     parser.add_argument("--platform-slug", help="Override auto-detected platform slug (e.g. apple-m4-max)")
     parser.add_argument("--cpu-name", help="Override display CPU name")
-    parser.add_argument("--pin-cpu", help="Pin execution to a single logical CPU index on Linux (e.g. 2 or 5)")
+    parser.add_argument("--pin-cpu", help="Logical CPU on Linux or [GROUP:]CPU on Windows (default group 0)")
+    parser.add_argument("--windows-qos", choices=("high", "default"),
+                        help="Use high for HighQoS (the default), or default for Windows-managed policy")
+    parser.add_argument("--windows-min-mhz", type=int,
+                        help="Require every Windows sample endpoint to report at least this many MHz")
     parser.add_argument("--perfecthash-repo", type=Path, help="Optional local tpn/perfecthash git clone to speed staging")
     parser.add_argument("--perfecthash-ref", default=PERFECTHASH_DEFAULT_REF,
                         help=f"PerfectHash git commit/branch/tag to benchmark (default: {PERFECTHASH_DEFAULT_REF[:12]}, or pass `main`)")
@@ -341,6 +363,26 @@ def main() -> None:
     parser.add_argument("--run-id", help="Override run directory name (default: YYYYMMDD-<os>-<arch>-<ph_short8>)")
     parser.add_argument("--overwrite-run", action="store_true", help="Overwrite existing run dir instead of appending -r2")
     args = parser.parse_args()
+
+    affinity_label = "default"
+    if os.name == "nt":
+        try:
+            affinity_label = windows_affinity(args.pin_cpu)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if args.windows_min_mhz is not None and args.windows_min_mhz < 1:
+            parser.error("--windows-min-mhz must be positive")
+    elif args.windows_qos or args.windows_min_mhz is not None:
+        parser.error("--windows-qos and --windows-min-mhz require Windows")
+
+    if args.pin_cpu is not None and os.name != "nt":
+        if not sys.platform.startswith("linux") or not shutil.which("taskset"):
+            parser.error("--pin-cpu requires Linux taskset or Windows")
+        if not re.fullmatch(r"[0-9]+", args.pin_cpu):
+            parser.error("Linux --pin-cpu expects a single logical CPU number")
+        args.pin_cpu = str(int(args.pin_cpu))
+        if hasattr(os, "sched_getaffinity") and int(args.pin_cpu) not in os.sched_getaffinity(0):
+            parser.error(f"CPU {args.pin_cpu} is outside the allowed affinity mask")
 
     gh_user = args.github_user or detect_github_user()
     if not gh_user:
@@ -371,13 +413,19 @@ def main() -> None:
     os_slug = hw["os"].lower().replace(" ", "")
     arch_slug = hw["arch"].lower()
     default_run_id = f"{date_tag}-{os_slug}-{arch_slug}-{ph_short}"
-    run_dir = choose_run_dir(ROOT / "data" / slug / gh_user, default_run_id, args.run_id, args.overwrite_run)
+    from validate_submission import RUN_ID_RE, SLUG_RE
+    if not SLUG_RE.fullmatch(slug) or not RUN_ID_RE.fullmatch(args.run_id or default_run_id):
+        parser.error("invalid platform slug or run ID")
+    destination = choose_run_dir(ROOT / "data" / slug / gh_user, default_run_id, args.run_id, args.overwrite_run)
 
     build_dir = cache_dir / "build-ph"
     fixtures_dir = cache_dir / "fixtures"
     aot_build_dir = cache_dir / "build-aot"
 
     replacements = [
+        (str(aot_build_dir), "<aot_build>"),
+        (str(fixtures_dir), "<fixtures>"),
+        (str(harness_dir), "<harness>"),
         (str(aot_build_dir.resolve()), "<aot_build>"),
         (str(fixtures_dir.resolve()), "<fixtures>"),
         (str(build_dir.resolve()), "<ph_build>"),
@@ -406,17 +454,24 @@ def main() -> None:
     if llvm_dir:
         print(f"Found LLVM CMake config: {llvm_dir}", file=sys.stderr, flush=True)
         cmake_cmd.append(f"-DLLVM_DIR={llvm_dir}")
-    else:
-        print("LLVM dev config not found; running RawDog + AOT + HashKeys (LLVM MCJIT tier skipped).", file=sys.stderr, flush=True)
 
     subprocess.run(cmake_cmd, check=True)
     targets = ["PerfectHashOnline", "extra", "online"]
     cmake_build_cmd = ["cmake", "--build", str(build_dir), "--config", "Release", "--parallel", "6", "--target", *targets]
     subprocess.run(cmake_build_cmd, check=True)
+
     llvm_build_cmd = None
-    if llvm_dir:
+    llvm_library = None
+    target_file = build_dir / "benchmark-targets.txt"
+    online_bin, extra_bin, online_lib, target = target_file.read_text(encoding="utf-8").splitlines()
+    if not target and not args.lookup_only:
+        print("CMake has no LLVM target. Skipping LLVM measurements.", file=sys.stderr)
+    if target and not args.lookup_only:
         llvm_build_cmd = ["cmake", "--build", str(build_dir), "--config", "Release", "--parallel", "4", "--target", "PerfectHashLLVM"]
-        subprocess.run(llvm_build_cmd, check=False)
+        if subprocess.run(llvm_build_cmd, check=False).returncode == 0 and Path(target).is_file():
+            llvm_library = Path(target)
+        else:
+            print("Optional LLVM target unavailable. Skipping LLVM measurements.", file=sys.stderr)
 
     subprocess.run([sys.executable, "-B", str(harness_dir / "prepare_fixtures.py"),
                     str(ph_src), str(build_dir), str(fixtures_dir)], check=True)
@@ -428,7 +483,6 @@ def main() -> None:
     subprocess.run(aot_cmd, check=True)
 
     pin_prefix: list[str] = []
-    affinity_label = "default"
     if sys.platform.startswith("linux") and shutil.which("taskset"):
         pin_cpu = args.pin_cpu
         if pin_cpu is None and hasattr(os, "sched_getaffinity"):
@@ -438,14 +492,19 @@ def main() -> None:
             pin_prefix = ["taskset", "-c", str(pin_cpu)]
             affinity_label = str(pin_cpu)
 
+    run_dir = stage_run(destination)
     raw_dir = run_dir / "raw"
-    raw_dir.mkdir(parents=True, exist_ok=True)
     aot_meta = json.loads((aot_build_dir / "build.json").read_text())
     shutil.copy2(aot_build_dir / "build.json", raw_dir / "aot-build.json")
 
     env = dict(os.environ)
-    lib_dir = str((build_dir / "lib").resolve())
-    bin_dir = str((build_dir / "bin").resolve())
+    if os.name == "nt":
+        env["PH_BENCH_WINDOWS_QOS"] = args.windows_qos or "high"
+        env.pop("PH_BENCH_WINDOWS_CPU", None)
+        if args.pin_cpu is not None:
+            env["PH_BENCH_WINDOWS_CPU"] = affinity_label
+    lib_dir = str(Path(online_lib).parent)
+    bin_dir = str(Path(online_bin).parent)
     env["LD_LIBRARY_PATH"] = lib_dir + os.pathsep + env.get("LD_LIBRARY_PATH", "")
     env["DYLD_LIBRARY_PATH"] = lib_dir + os.pathsep + env.get("DYLD_LIBRARY_PATH", "")
     env["PATH"] = bin_dir + os.pathsep + env.get("PATH", "")
@@ -455,9 +514,6 @@ def main() -> None:
     aot_out = subprocess.check_output(aot_run_cmd, text=True, env=env)
     (raw_dir / "aot.jsonl").write_text(aot_out)
 
-    extra_bin = find_binary(build_dir, "extra")
-    online_bin = find_binary(build_dir, "online")
-
     invocations: dict[str, object] = {
         "runner_argv": [sanitize_path_str(a, replacements) for a in sys.argv],
         "cpu_pinning_prefix": pin_prefix,
@@ -465,7 +521,10 @@ def main() -> None:
         "aot_stage_cmd": [sanitize_path_str(a, replacements) for a in aot_run_cmd],
     }
 
-    has_llvm_lib = any((build_dir / "lib").glob("*PerfectHashLLVM*")) or any((build_dir / "bin").glob("*PerfectHashLLVM*"))
+    has_llvm_lib = llvm_library is not None
+    if llvm_library is not None:
+        for key in ("PATH", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
+            env[key] = str(llvm_library.parent) + os.pathsep + env[key]
     if not args.lookup_only:
         raw_online_cmd = [*pin_prefix, str(online_bin), str(fixtures_dir), "0", "47", "raw"]
         invocations["online_rawdog_stage_cmd"] = [sanitize_path_str(a, replacements) for a in raw_online_cmd]
@@ -475,9 +534,9 @@ def main() -> None:
             llvm_online_cmd = [*pin_prefix, str(online_bin), str(fixtures_dir), "0", "47", "llvm"]
             invocations["online_llvm_stage_cmd"] = [sanitize_path_str(a, replacements) for a in llvm_online_cmd]
             print("Running Online LLVM MCJIT benchmarks ...", file=sys.stderr, flush=True)
-            llvm_proc = subprocess.run(llvm_online_cmd, text=True, env=env, stdout=subprocess.PIPE)
-            if llvm_proc.returncode == 0:
-                online_lines += llvm_proc.stdout
+            # Missing libraries skip this tier. The driver emits "unsupported"
+            # rows for unavailable variants. A driver error can mean bad output.
+            online_lines += subprocess.check_output(llvm_online_cmd, text=True, env=env)
         (raw_dir / "online.jsonl").write_text(online_lines)
 
     extra_mode = "lookup" if args.lookup_only else "bench"
@@ -486,6 +545,30 @@ def main() -> None:
     print(f"Running SIMD HashKeys + CompactPilot ({extra_mode}) benchmarks ...", file=sys.stderr, flush=True)
     extra_out = subprocess.check_output(extra_run_cmd, text=True, env=env)
     (raw_dir / "extra.jsonl").write_text(extra_out)
+
+    if os.name == "nt":
+        try:
+            summary = windows_summary(raw_dir, affinity_label, env["PH_BENCH_WINDOWS_QOS"],
+                                      args.windows_min_mhz)
+        except ValueError as exc:
+            raise SystemExit(f"{exc}. Inspect raw samples in {raw_dir}") from exc
+        invocations["windows_cpu"] = summary
+        print("Windows CPU measurements", json.dumps(summary), file=sys.stderr)
+        if (len(summary["observed_cpus"]) > 1 or summary["missing_mhz_readings"] or
+                summary["below_max_readings"] or summary["min_mhz"] != summary["max_mhz"]):
+            print("WARNING: CPU changed or clocks varied, were below the reported maximum, "
+                  "or were unavailable. Inspect windows_samples before comparing runs.", file=sys.stderr)
+    elif sys.platform.startswith("linux"):
+        try:
+            summary = linux_summary(raw_dir, affinity_label)
+        except ValueError as exc:
+            raise SystemExit(f"{exc}. Inspect raw samples in {raw_dir}") from exc
+        invocations["linux_cpu"] = summary
+        print("Linux CPU measurements", json.dumps(summary), file=sys.stderr)
+        if (len(summary["observed_cpus"]) > 1 or summary["missing_khz_readings"] or
+                summary["min_khz"] != summary["max_khz"]):
+            print("WARNING: CPU changed or kernel frequency readings varied or were unavailable. "
+                  "Inspect linux_samples before comparing runs.", file=sys.stderr)
 
     invocations["online_api_parameters"] = {
         "deterministic_rng_seed": "0x2021050819811025",
@@ -505,7 +588,7 @@ def main() -> None:
     default_cxx = os.environ.get("CXX", "clang++" if sys.platform == "darwin" else "c++")
     rust_bin = os.environ.get("RUSTC", "rustc")
     toolchain = {
-        "schema_version": 1,
+        "schema_version": 2,
         "perfecthash_source": ph_meta,
         "benchmarks_repo_commit": bench_repo_commit,
         "compilers_and_tools": {
@@ -531,14 +614,14 @@ def main() -> None:
     (run_dir / "toolchain.json").write_text(json.dumps(toolchain, indent=2) + "\n")
 
     rows = assemble_results(raw_dir, manifest, hw["cpu_model"], hw["os"], affinity_label)
-    with (run_dir / "results.csv").open("w", newline="") as fp:
+    with (run_dir / "results.csv").open("w", encoding="utf-8", newline="") as fp:
         writer = csv.DictWriter(fp, fieldnames=RESULT_COLS)
         writer.writeheader()
         writer.writerows(rows)
 
     (run_dir / "hardware.json").write_text(json.dumps(hw, indent=2) + "\n")
     submission = {
-        "schema_version": 1,
+        "schema_version": 2,
         "platform_slug": slug,
         "cpu_display": hw["cpu_model"],
         "os": hw["os"],
@@ -558,9 +641,9 @@ def main() -> None:
     }
     (run_dir / "submission.json").write_text(json.dumps(submission, indent=2) + "\n")
 
-    subprocess.run([sys.executable, "-B", str(ROOT / "scripts/validate_submission.py"), str(run_dir)], check=True)
+    publish_run(run_dir, destination, manifest_sha, replace=args.overwrite_run)
     subprocess.run([sys.executable, "-B", str(ROOT / "scripts/rebuild_leaderboard.py")], check=True)
-    print(f"\nBenchmark submission ready at: {run_dir.relative_to(ROOT)}")
+    print(f"\nBenchmark submission ready at: {destination.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

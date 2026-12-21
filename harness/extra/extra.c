@@ -14,6 +14,10 @@ Abstract:
 
 --*/
 
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE
+#endif
+
 #include "stdafx.h"
 #include "PilotMphf.h"
 #include "ChmOnline01RawDogEmit.h"
@@ -22,6 +26,11 @@ Abstract:
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#include "../windows_cpu.h"
+#elif defined(__linux__)
+#include "../linux_cpu.h"
+#endif
 
 #define SAMPLES 9
 #define CHECK(Test) do {                                               \
@@ -56,6 +65,9 @@ typedef struct _RESULT {
     uint64_t Warm;
     uint64_t Times[SAMPLES];
     unsigned Repetitions;
+#if defined(_WIN32) || defined(__linux__)
+    CPU_SAMPLE CpuSamples[SAMPLES];
+#endif
 } RESULT;
 
 static const char *Directory;
@@ -138,6 +150,9 @@ Print(
                    (unsigned long long)R->Times[Pass]);
         }
         printf("]");
+#if defined(_WIN32) || defined(__linux__)
+        PrintBenchCpu(R->CpuSamples, SAMPLES);
+#endif
     }
     puts("}");
     fflush(stdout);
@@ -376,12 +391,18 @@ RunHash(
         for (Index = 0; Index < Count; Index++) {
             Row = (Index + Pass) % Count;
             memset(Output, 0xff, Size);
+#if defined(_WIN32) || defined(__linux__)
+            ReadBenchCpu(&Rows[Row].CpuSamples[Pass].Before);
+#endif
             Start = Now();
             for (Repetition = 0; Repetition < Rows[Row].Repetitions;
                  Repetition++) {
                 CHECK(Functions[Row](&Graph, F->Count, Keys) == S_OK);
             }
             Rows[Row].Times[Pass] = Now() - Start;
+#if defined(_WIN32) || defined(__linux__)
+            ReadBenchCpu(&Rows[Row].CpuSamples[Pass].After);
+#endif
             CHECK(!memcmp(Reference, Output, Size));
         }
     }
@@ -583,7 +604,8 @@ CompilePilot(
         if (Status != S_OK) {
             fprintf(stderr, "%s RawDog emitter returned 0x%08x\n",
                     Label, (unsigned)Status);
-            Print(F, &Run->Stats, "RawDogEmitPilotBatch failed");
+            CHECK(Iteration == 0 && Status == PH_E_NOT_IMPLEMENTED);
+            Print(F, &Run->Stats, "PH_E_NOT_IMPLEMENTED");
             return 0;
         }
         CHECK(VerifyIsa(&Run->Code, Isa));
@@ -667,6 +689,11 @@ RunPilot(
             R = &Runs[Row].Stats;
             R->Repetitions = Pass ? (500000u + N - 1u) / N : 1;
             memset(Output, 0xff, Bytes);
+#if defined(_WIN32) || defined(__linux__)
+            if (Pass) {
+                ReadBenchCpu(&R->CpuSamples[Pass - 1].Before);
+            }
+#endif
             Start = Pass ? Now() : 0;
             for (Repetition = 0; Repetition < R->Repetitions; Repetition++) {
                 if (Row == 0) {
@@ -677,6 +704,9 @@ RunPilot(
             }
             if (Pass) {
                 R->Times[Pass - 1] = Now() - Start;
+#if defined(_WIN32) || defined(__linux__)
+                ReadBenchCpu(&R->CpuSamples[Pass - 1].After);
+#endif
             }
             CHECK(!memcmp(Output, Expected, Bytes));
         }
@@ -713,6 +743,11 @@ main(
     Make = !strcmp(Argv[1], "prepare");
     VerifyOnly = !strcmp(Argv[1], "verify");
     CHECK(Make || VerifyOnly || LookupOnly || !strcmp(Argv[1], "bench"));
+#ifdef _WIN32
+    if (!Make && !VerifyOnly) {
+        ConfigureWindowsCpu();
+    }
+#endif
     if (!Make && !LookupOnly) {
         for (Index = 0; Index < ARRAYSIZE(Fixtures); Index++) {
             RunHash(&Fixtures[Index]);

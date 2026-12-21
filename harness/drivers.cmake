@@ -3,8 +3,12 @@
 # Optional CMake overlay that compiles `extra` and `online` natively across
 # Linux, macOS, and Windows using PerfectHash's exact internal target flags.
 
+# A reused build directory can contain both flat and multi-config outputs.
+# Always refresh the target path, including when LLVM has been disabled.
+set(PH_BENCH_LLVM "")
 if(TARGET PerfectHashLLVM)
     target_compile_definitions(PerfectHashLLVM PRIVATE _CRT_SECURE_NO_WARNINGS)
+    set(PH_BENCH_LLVM "$<TARGET_FILE:PerfectHashLLVM>")
 endif()
 
 if(DEFINED PH_BENCH_HARNESS_DIR)
@@ -41,4 +45,13 @@ if(DEFINED PH_BENCH_HARNESS_DIR)
         endif()
         target_compile_features(online PRIVATE cxx_std_17 c_std_11)
     endif()
+endif()
+
+# Multi-config builds use --config Release. For a single-config generator
+# use its actual build type, including a caller-supplied CMAKE_BUILD_TYPE.
+if(TARGET extra AND TARGET online)
+    get_property(PH_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+    file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/benchmark-targets.txt"
+         CONTENT "$<TARGET_FILE:online>\n$<TARGET_FILE:extra>\n$<TARGET_FILE:PerfectHashOnline>\n${PH_BENCH_LLVM}\n"
+         CONDITION "$<OR:$<NOT:$<BOOL:${PH_MULTI_CONFIG}>>,$<CONFIG:Release>>")
 endif()

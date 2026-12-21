@@ -141,9 +141,53 @@ An order-preserving `Chm01` perfect hash lookup (`Index(Key) = (Table[v1] + Tabl
 
 ---
 
+## CPU placement and frequency
+
+Use `--pin-cpu 5` to keep the benchmark thread on logical processor 5
+on Linux or Windows. Windows also accepts a processor group, such as
+`--pin-cpu 1:2`. The [Windows guide](agents/windows-x64-arm64.md)
+covers HighQoS, a Windows-managed control run and an optional MHz floor.
+
+Each Linux and Windows driver records the CPU and reported frequency
+before and after each sample, outside the timer. The arrays in
+`raw/*.jsonl` follow the order of `samples_ns`. In `toolchain.json`,
+`benchmark_invocations` summarizes clock ranges, missing readings
+and CPU changes.
+
+- Linux records `linux_samples` as `[cpu_before, kHz_before, cpu_after, kHz_after]`.
+  The kernel provides `scaling_cur_freq` for the observed CPU when available.
+- Windows records `windows_samples` as two consecutive sets of
+  `[group, cpu, current_MHz, maximum_MHz]`, first before and then after the sample.
+- Zero frequency means unavailable. Equal readings cannot rule out a
+  change between the two probes. Older runs without these arrays lack
+  sample-level frequency evidence.
+
+New submissions and toolchain records use schema version 2. The validator
+recomputes results from nine samples and checks query counts against each
+driver's repetition rules on every platform. Linux and Windows captures
+also require the CPU readings and summary. Version 1 remains readable.
+
+To replace an existing run, pass `--overwrite-run` even if you specify
+`--run-id`. The runner validates the new capture before replacing the old one.
+If the clock check fails, inspect the raw samples in the reported staging
+directory under `data/.cache/`. On a successful replacement, the runner
+retains the previous capture there for recovery. Staged and previous
+captures stay off the leaderboard. LLVM remains optional. If installed,
+unsupported variants are skipped, and execution or parity failures stop
+the run before publication.
+
+The [DGX Spark study](studies/arm64-neon-hashkeys/README.md) compares
+two revisions of the NEON solver on the GB10's Cortex-A725 and Cortex-X925
+cores. The [results](studies/arm64-neon-hashkeys/summary.md) include
+same-code controls and per-sample frequency readings. You can replay the
+analysis on any CPU.
+
 ## What the Suite Measures & Verifies
 
-Every run evaluates **48 deterministic `Chm01` tables (`c00..c47`) + 5 `CompactPilot` tables**, SHA-256 verified bit-for-bit against [`harness/manifest/manifest.json`](harness/manifest/manifest.json) before timing:
+Every run evaluates **48 deterministic `Chm01` tables (`c00..c47`) and 5 `CompactPilot` tables**.
+The harness verifies the Chm01 fixtures against the SHA-256 digests in the
+[manifest](harness/manifest/manifest.json). CompactPilot checks that the
+scalar indices form a permutation and compares each batch with those indices.
 
 1. **Six Curated Hash Functions**:
    - `MultiplyShiftRX` (`MSRX`) · `MultiplyShiftR` (`MSR`) · `XorShiftMultiplyRX` (`XSMRX`) · `Mulshrolate2RX` (`M2RX`) · `MultiplyXorShiftMultiplyRX` (`MXSMRX`) · `Mulshrolate4RX` (`M4RX`) + `CompactPilot` (`~2.6 bits/key` MPHF).
@@ -178,6 +222,7 @@ perfecthash-benchmarks/
 ├── companions/                      # Interactive CPU and GPU paper exports
 ├── pages/                           # Leaderboard template and shared stylesheet
 ├── harness/                         # C++17 / C11 / Rust / RawDog / LLVM / HashKeys drivers + SHA-256 manifest
+├── studies/                         # Paired measurements and analysis outside the leaderboard
 ├── scripts/                         # Turnkey runner, slug normalizer, privacy validator, & leaderboard builder
 └── data/
     └── <platform-slug>/             # e.g. apple-m1, apple-m4-max, amd-threadripper-pro-7975wx
