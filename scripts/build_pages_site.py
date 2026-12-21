@@ -92,7 +92,8 @@ def check_plots(cpu: Page, gpu: Page):
         if "lib.newPlot(" in script:
             target = re.search(r'lib\.newPlot\("([^"]+)"', script)[1]
             spec = json.loads(script.partition("const spec = ")[2].split(";\n", 1)[0])
-            if target in figures or target not in gpu.ids or not spec["data"] or not spec["layout"]["updatemenus"]:
+            if (target in figures or target not in gpu.ids or
+                    not spec["data"] or not spec["layout"]["updatemenus"]):
                 raise ValueError(f"Missing GPU plot, traces or controls for {target}")
             figures.add(target)
     if len(figures) != 12:
@@ -108,7 +109,7 @@ def check_site(site: Path):
     for source, page in pages.items():
         for link in page.links:
             url = urlsplit(link)
-            if url.scheme == "https" and url.netloc:
+            if url.scheme == "https" and url.netloc in {"github.com", "cdn.plot.ly"}:
                 continue
             target = (source.parent / unquote(url.path)).resolve() if url.path else source
             if url.scheme or url.netloc or not target.is_relative_to(site) or not target.is_file():

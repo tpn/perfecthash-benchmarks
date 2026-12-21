@@ -2,6 +2,37 @@
 <!-- SPDX-FileCopyrightText: 2026 Trent Nelson
      SPDX-License-Identifier: BSD-3-Clause
      Exported from Paper1_CPU_Interactive_Companion.ipynb with nbconvert. -->
+<!--
+BSD 3-Clause License
+
+Copyright (c) 2026, Trent Nelson
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors
+   may be used to endorse or promote products derived from this software
+   without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -68,7 +99,8 @@ document.addEventListener('DOMContentLoaded', () => {
 </div>
 </div>
 </div>
-
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=paper1-c78361e9fed4">
+</div>
 <div class="cell border-box-sizing text_cell rendered" id="cell-id=paper1-8568a256215d"><div class="inner_cell">
 <div class="text_cell_render border-box-sizing rendered_html">
 <p><a id="occupancy"></a></p>
@@ -131,6 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const r=D.rows[s.snap], [m,b]=r.fits[s.fit], x=seq(r.h.length), p=r.z.length, l=r.z[0].length;
@@ -336,6 +369,7 @@ plot([heat,hist,fit],{height:555,margin:{t:88,b:65,l:55,r:22},
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const groups=uniq(by(D,'reach')), x=seq(D[0].h.length), total=D[0].h.reduce((a,b)=>a+b),
@@ -391,7 +425,8 @@ plot(traces,{height:580,xaxis:{title:'Nonzero words per cache line',dtick:1},
 </div>
 </div>
 </div>
-
+<div class="cell border-box-sizing code_cell rendered" id="cell-id=e93c48c2">
+</div>
 <div class="cell border-box-sizing code_cell rendered" id="cell-id=paper1-bb04b15f96bc">
 <div class="output_wrapper">
 <div class="output">
@@ -493,6 +528,7 @@ plot(traces,{height:580,xaxis:{title:'Nonzero words per cache line',dtick:1},
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const z=D.z[s.set||0][s.metric], [label,digits,unit]=D.metrics[s.metric], vals=z.flat();
@@ -575,6 +611,7 @@ plot([{type:'heatmap',z,x:D.x,y:D.y,zmin:0,zmax:denom,showscale:false,xgap:3,yga
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const a=D.rows.filter(r=>r.stratum===D.levels[s.level]&&r.mode===D.modes[s.mode]),
@@ -798,6 +835,7 @@ plot(['default','DisableOddSeeds','ideal'].map((policy,i)=>{
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const z=D.z[s.set||0][s.metric], [label,digits,unit]=D.metrics[s.metric], vals=z.flat();
@@ -922,6 +960,7 @@ plot([{type:'heatmap',z,x:D.x,y:D.y,zmin:0,zmax:denom,showscale:false,xgap:3,yga
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const z=D.z[s.set||0][s.metric], [label,digits,unit]=D.metrics[s.metric], vals=z.flat();
@@ -1005,6 +1044,7 @@ plot([{type:'heatmap',z,x:D.x,y:D.y,zmin:0,zmax:denom,showscale:false,xgap:3,yga
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const a=D.rows.filter(r=>r.fixture===D.cases[s.fixture]&&r.v===[16,64][s.v]);
@@ -1167,6 +1207,7 @@ plot(D.modes.flatMap((m,i)=>['default','DisableOddSeeds'].map((p,j)=>{
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const z=D.z[s.set||0][s.metric], [label,digits,unit]=D.metrics[s.metric], vals=z.flat();
@@ -1330,6 +1371,7 @@ plot([{type:'heatmap',z,x:D.x,y:D.y,zmin:0,zmax:denom,showscale:false,xgap:3,yga
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const pair=D[s.hash][s.stage],labels=['Odd S1','Even S1'];
@@ -1560,6 +1602,7 @@ plot(pair.map((r,i)=>({type:'bar',name:labels[i],x:seq(r.count.length),y:r.count
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const match=r=>!s.cpu||r.family===D.families[s.cpu-1];
@@ -1733,6 +1776,7 @@ plot(traces,{barmode:'group',height:Math.max(310,uniq(rows.map(label)).length*(s
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const all=D.filter(r=>r.candidate===['AVX-512','NEON','PGO'][s.test]),
@@ -1848,6 +1892,7 @@ plot(uniq(by(a,'cpu')).map(cpu=>{
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const a=D.rows.filter(r=>r.threads===[1,16][s.threads]),key=D.keys[s.metric],
@@ -2019,6 +2064,7 @@ plot(pair.map((rows,i)=>({type:'bar',name:'GraphImpl'+(i+2),x:rows.map(r=>fmt(r.
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const a=D.filter(r=>r.workload===(s.run?'allocate_free':'bulk'));
@@ -2142,6 +2188,7 @@ plot(uniq(by(a,'case')).flatMap(group=>{
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const rows=D.rows.filter(r=>r.keys===D.sizes[s.n]),cpus=uniq(by(rows,'cpu')),
@@ -2302,6 +2349,7 @@ plot(cpus.map(cpu=>{
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const all=D.rows.filter(r=>r.keys===D.sizes[s.n]), a=all.filter(r=>s.screen||r.pair_passed_load_screen),
@@ -2392,6 +2440,7 @@ plot(traces,{xaxis:{type:'category',categoryorder:'array',categoryarray:requests
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const k=['build_ms','max_chain','max_part_evictions'][s.metric],a=[...D.rows].sort((a,b)=>a[k]-b[k]);
@@ -2518,6 +2567,7 @@ plot([{type:'scatter',mode:'lines+markers',x:seq(a.length).map(i=>i+1),y:by(a,k)
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const a=D.rows.filter(r=>r.cpu===D.cpus[s.cpu]),suffix=s.kind?'_batch_ns':'_prefetch_ns',
@@ -2826,6 +2876,7 @@ plot(['chm','compactpilot'].map((k,i)=>({
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const rows=D.rows, x=rows.map(r=>D.streams[r.stream]);
@@ -2905,6 +2956,7 @@ plot(series.map(([name,k])=>({type:'bar',name,x,y:by(rows,k),
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const a=D.rows.filter(r=>r.v===[65536,131072][s.v]),sig=r=>r.paired_wilcoxon_p_holm<.05,
@@ -3111,6 +3163,7 @@ plot(uniq(by(a,'candidate')).map((c,i)=>{
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const rows=D.rows.filter(r=>r.case===D.cases[s.size]),graphs=uniq(by(rows,'graph'));
@@ -3244,6 +3297,7 @@ plot(traces,{height:495,margin:{l:70,r:25,t:105,b:60},
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const mode=D.modes[s.mode],a=D.rows.filter(r=>(r.mode===mode||r.mode===D.native[mode])&&
@@ -3459,6 +3513,7 @@ plot(traces,{height:495,margin:{l:70,r:25,t:105,b:60},
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const mode=D.modes[s.mode],a=D.rows.filter(r=>(r.mode===mode||r.mode===D.native[mode])&&
@@ -3920,6 +3975,7 @@ plot(traces,{height:435,xaxis:{title:'Probes K · log scale',type:'log',dtick:1}
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const chosen=D.rows.filter(r=>r.target===['random','rank'][s.target] &&
@@ -4448,6 +4504,7 @@ plot((s.protocol?['rotate']:['fixed','rotate']).map(trace=>{
         modeBarButtonsToRemove:['lasso2d','select2d']}).then(()=>root.dataset.ready=stamp);
     }
     function render(){
+      if(!window.Plotly)return;
       for(const k of Object.keys(fields))s[k]=+fields[k].value;
 
 const rows=D.rows.filter(r=>r.cpu===D.cpus[s.cpu] && r.revision===['ca03b8cc','e4534bad'][s.rev]);

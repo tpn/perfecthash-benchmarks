@@ -175,6 +175,8 @@ perfecthash-benchmarks/
 │   ├── linux-arm64.md               # Linux/WSL2 ARM64 (Grace, GB10, Graviton, BCM2712, Orin)
 │   ├── windows-x64-arm64.md         # Windows 11 x64 & ARM64 (Core, Ryzen, Snapdragon X, Grace)
 │   └── submission-and-privacy.md    # Directory schema, privacy scrubbing, & PR checklist
+├── companions/                      # Interactive CPU and GPU paper exports
+├── pages/                           # Leaderboard template and shared stylesheet
 ├── harness/                         # C++17 / C11 / Rust / RawDog / LLVM / HashKeys drivers + SHA-256 manifest
 ├── scripts/                         # Turnkey runner, slug normalizer, privacy validator, & leaderboard builder
 └── data/
@@ -185,4 +187,6 @@ perfecthash-benchmarks/
 
 ## License
 
-Apache License 2.0 — see [`LICENSE`](LICENSE).
+The repository uses the [Apache License 2.0](LICENSE). The
+[Paper 1 CPU companion](companions/paper1-cpu.html) retains the source
+notebook’s BSD 3-Clause license, included in the HTML file.
