@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import sys
 
-from benchmark_paths import PROFILE_ROOT
+from benchmark_paths import MOUNT_ROOT, PROFILE_ROOT
 from linux_cpu import linux_summary
 from raw_measurements import raw_measurements
 from windows_cpu import windows_affinity, windows_summary
@@ -53,7 +53,7 @@ DRIVER_TIERS = {
 
 PII_PATTERNS = [
     (re.compile(PROFILE_ROOT + r'(?![\\/]|<user>(?:[\\/"]|$))', re.I), "unsanitized user profile path"),
-    (re.compile(r"/mnt/[a-z0-9_-]+/", re.I), "local /mnt/ mount path"),
+    (re.compile(MOUNT_ROOT, re.I), "local mount path"),
     (re.compile(r"\b(?:private cpu|preprod|colossus)\b", re.I), "restricted internal identifier"),
     (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "email address in data payload"),
 ]
@@ -153,6 +153,8 @@ def validate_raw_measurements(raw_dir: Path, manifest: list[dict], current: bool
         if not supported and row.get("status") != "unsupported":
             raise ValueError(f"{where} invalid measurement status")
         if current:
+            if type(row.get("width")) is not int:
+                raise ValueError(f"{where} invalid measurement width")
             isa = row.get("isa")
             if ((isa in ("NEON", "NEON-staging", "SVE2") and arch not in ("arm64", "aarch64"))
                     or (isa in ("AVX128", "AVX2", "AVX512", "AVX-512") and arch not in ("x86_64", "amd64"))):
@@ -487,7 +489,8 @@ def validate_run_dir(run_dir: Path, manifest_sha: str, *, data_root: Path | None
             gk = float(r["gkeys_per_s"])
             samples = int(r["samples"])
             queries = int(r["queries"])
-            if ns <= 0 or gk <= 0 or samples < 5 or queries <= 0:
+            if not (math.isfinite(ns) and math.isfinite(gk) and ns > 0 and gk > 0
+                    and samples >= 5 and queries > 0):
                 errors.append(f"{csv_path}:{idx}: non-positive timing or insufficient samples")
                 break
         except Exception as exc:

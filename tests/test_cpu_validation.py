@@ -174,13 +174,18 @@ class CpuValidationTests(unittest.TestCase):
             validator.scan_text_for_pii(path, errors)
             self.assertTrue(errors)
             for scrub in (sanitize_path_str, sanitize_arg):
-                self.assertEqual(scrub(raw, []), "<profile>" + parent[-1] + "src")
+                self.assertEqual(scrub(raw, []), "<redacted-local-path>")
         first = "D:" + r"\Users\Example One"
         second = "C:" + r"\Users\Example Two\include"
-        self.assertEqual(sanitize_path_str(f"-I{first} -I{second}", []), r"-I<profile> -I<profile>\include")
-        self.assertEqual(sanitize_arg(first + ";" + second, []), r"<profile>;<profile>\include")
-        self.assertEqual(sanitize_arg("D:" + "/Users/Sample -Name/src", []), "<profile>/src")
-        self.assertEqual(sanitize_arg("/" + "mnt/disk/Sample O'Name/bin", []), "<mnt_workspace>/bin")
+        for command in (f"-I{first} -I{second}", first + ";" + second, "D:" + "/Users/Sample -Name/src",
+                        "/" + "mnt/Team Drive/Sample O'Name/bin", "-I/" + r"home/Name\ Example/include",
+                        "-I/" + "mnt/one -I/" + "mnt/two/Name/include"):
+            self.assertEqual(sanitize_path_str(command, []), "<redacted-local-path>")
+            path.write_text(json.dumps([command]))
+            errors = []
+            validator.scan_text_for_pii(path, errors)
+            self.assertTrue(errors)
+        self.assertEqual(sanitize_arg(first + "/src", [(first, "<project>")]), "<project>/src")
         path.write_text(json.dumps("D:" + r"\Users\<user>\src"))
         errors = []
         validator.scan_text_for_pii(path, errors)
@@ -300,6 +305,20 @@ class CpuValidationTests(unittest.TestCase):
         self.assertIn("schema versions", self.errors())
         del self.toolchain["schema_version"], self.sub["schema_version"]
         self.assertIn("schema versions", self.errors())
+
+    def test_numeric_measurement_fields(self):
+        self.prepare("Linux", legacy=True)
+        for field in ("ns_per_key", "gkeys_per_s"):
+            value = self.rows[0][field]
+            for bad in ("inf", "nan"):
+                self.rows[0][field] = bad
+                self.assertIn("non-positive timing", self.errors())
+            self.rows[0][field] = value
+        self.prepare_lookup("Linux")
+        path = self.raw / "aot.jsonl"
+        row = json.loads(path.read_text().splitlines()[0])
+        path.write_text(json.dumps(dict(row, width=True)))
+        self.assertIn("invalid measurement width", self.errors())
 
     def test_linux_stage_affinity(self):
         for system in ("Linux", "WSL2"):

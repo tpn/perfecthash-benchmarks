@@ -152,7 +152,9 @@ Each Linux and Windows driver records the CPU and reported frequency
 before and after each sample, outside the timer. The arrays in
 `raw/*.jsonl` follow the order of `samples_ns`. In `toolchain.json`,
 `benchmark_invocations` summarizes clock ranges, missing readings
-and CPU changes.
+and CPU changes. If the thread moves during a clock query, the driver
+records the CPU observed closest to the timed interval and marks the
+frequency unavailable. A Windows pin violation stops the run.
 
 - Linux records `linux_samples` as `[cpu_before, kHz_before, cpu_after, kHz_after]`.
   The kernel provides `scaling_cur_freq` for the observed CPU when available.

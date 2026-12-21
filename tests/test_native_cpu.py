@@ -42,7 +42,7 @@ class NativeCpuTests(unittest.TestCase):
                 simulated = subprocess.check_output([program, "simulate"], cwd=raw, env=env)
                 stable, migrated = json.loads(simulated)["windows_samples"]
                 self.assertEqual(stable, [1, 3, 1003, 2003] * 2)
-                self.assertEqual(migrated, [1, 3, 0, 0, 1, 4, 0, 0])
+                self.assertEqual(migrated, [1, 4, 0, 0, 1, 4, 0, 0])
                 pinned = subprocess.run([program, "pinned"], cwd=raw, env=env, capture_output=True)
                 self.assertEqual(pinned.returncode, 78)
                 self.assertIn(b"changed during power query", pinned.stderr)

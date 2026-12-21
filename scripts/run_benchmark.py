@@ -570,19 +570,20 @@ def main() -> None:
             print("WARNING: CPU changed or kernel frequency readings varied or were unavailable. "
                   "Inspect linux_samples before comparing runs.", file=sys.stderr)
 
-    invocations["online_api_parameters"] = {
-        "deterministic_rng_seed": "0x2021050819811025",
-        "max_concurrency": 1,
-        "create_flags_tested": {
-            "0x04": "ClassicPow2 16-bit (PH_ONLINE_JIT_CREATE_FLAG_NO_FILE_IO)",
-            "0x0C": "ClassicPow2 32-bit (NO_FILE_IO | 32BIT_ASSIGNED)",
-            "0x24": "BipartiteFastRange 16-bit (NO_FILE_IO | FASTRANGE/BIPARTITE)",
-            "0x2C": "BipartiteFastRange 32-bit (NO_FILE_IO | 32BIT_ASSIGNED | FASTRANGE/BIPARTITE)",
-        },
-        "compile_flags": "PH_ONLINE_JIT_COMPILE_FLAG_STRICT_VECTOR_WIDTH",
-        "vector_widths_tested": [1, 4, 8, 16],
-        "timing_protocol": "1 warmup sample + 9 timed samples of 8 full passes per sample (248,128 queries/sample at N=31,016)",
-    }
+    if not args.lookup_only:
+        invocations["online_api_parameters"] = {
+            "deterministic_rng_seed": "0x2021050819811025",
+            "max_concurrency": 1,
+            "create_flags_tested": {
+                "0x04": "ClassicPow2 16-bit (PH_ONLINE_JIT_CREATE_FLAG_NO_FILE_IO)",
+                "0x0C": "ClassicPow2 32-bit (NO_FILE_IO | 32BIT_ASSIGNED)",
+                "0x24": "BipartiteFastRange 16-bit (NO_FILE_IO | FASTRANGE/BIPARTITE)",
+                "0x2C": "BipartiteFastRange 32-bit (NO_FILE_IO | 32BIT_ASSIGNED | FASTRANGE/BIPARTITE)",
+            },
+            "compile_flags": "PH_ONLINE_JIT_COMPILE_FLAG_STRICT_VECTOR_WIDTH",
+            "vector_widths_tested": [1, 4, 8, 16],
+            "timing_protocol": "1 warmup sample + 9 timed samples of 8 full passes per sample (248,128 queries/sample at N=31,016)",
+        }
 
     default_cc = os.environ.get("CC", "clang" if sys.platform == "darwin" else "cc")
     default_cxx = os.environ.get("CXX", "clang++" if sys.platform == "darwin" else "c++")

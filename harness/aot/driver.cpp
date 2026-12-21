@@ -106,13 +106,13 @@ static void measure(const Case &c, const std::string &tier, const char *isa,
                 run();
             } else {
 #if defined(_WIN32) || defined(__linux__)
-                if (rep == 0) ReadBenchCpu(&cpuSamples[sample].Before);
+                if (rep == 0) ReadBenchCpu(&cpuSamples[sample].Before, true);
 #endif
                 const auto start = Clock::now();
                 run();
                 const auto end = Clock::now();
 #if defined(_WIN32) || defined(__linux__)
-                if (rep == repeats - 1) ReadBenchCpu(&cpuSamples[sample].After);
+                if (rep == repeats - 1) ReadBenchCpu(&cpuSamples[sample].After, false);
 #endif
                 ns[sample] += std::chrono::duration_cast<std::chrono::nanoseconds>(
                                   end - start).count();

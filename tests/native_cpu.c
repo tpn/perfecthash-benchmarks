@@ -96,16 +96,16 @@ main(
     (void)Arguments;
 #endif
 
-    ReadBenchCpu(&Samples[0].Before);
-    ReadBenchCpu(&Samples[0].After);
+    ReadBenchCpu(&Samples[0].Before, 1);
+    ReadBenchCpu(&Samples[0].After, 0);
     Samples[1] = Samples[0];
 #ifdef _WIN32
     if (TestCpu.Group) {
         // Migrate between CPUs, then between groups at the same CPU index.
         NextCpu.Number++;
-        ReadBenchCpu(&Samples[1].Before);
+        ReadBenchCpu(&Samples[1].Before, 1);
         NextCpu.Group++;
-        ReadBenchCpu(&Samples[1].After);
+        ReadBenchCpu(&Samples[1].After, 0);
     } else {
         Samples[1].Before.Mhz = Samples[1].After.Mhz = 0;
         Samples[1].Before.MaxMhz = Samples[1].After.MaxMhz = 0;

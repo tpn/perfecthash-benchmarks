@@ -164,7 +164,8 @@ ConfigureWindowsCpu(
 static
 VOID
 ReadBenchCpu(
-    _Out_ PCPU_READING Reading
+    _Out_ PCPU_READING Reading,
+    _In_ BOOLEAN BeforeTiming
     )
 {
     PPROCESSOR_NUMBER Cpu;
@@ -220,6 +221,9 @@ ReadBenchCpu(
         if (TargetCpu.Mask) {
             fprintf(stderr, "Pinned Windows CPU changed during power query\n");
             exit(BENCH_CPU_ERROR);
+        }
+        if (BeforeTiming) {
+            *Cpu = After;
         }
         return;
     }

@@ -3,12 +3,9 @@
 """Sanitize paths in runner arguments, compiler commands and version strings."""
 import re
 
-# Consume the entire profile component, including spaces and punctuation.
-# An adjacent Windows drive can start another option in a compiler command.
 PROFILE_ROOT = r"(?:[a-z]:)?[\\/]+(?:users|home)[\\/]+"
-_NAME = r'[^\\/"\r\n]+?(?=$|[\\/"\r\n]|(?:;|\s+(?:[-/][a-z-]*)?)[a-z]:[\\/])'
-_PROFILE = re.compile(PROFILE_ROOT + _NAME, re.I)
-_MOUNT = re.compile(r'/mnt/[^/"\r\n]+/' + _NAME, re.I)
+MOUNT_ROOT = r"[\\/]mnt[\\/]"
+_LOCAL = re.compile(PROFILE_ROOT + "|" + MOUNT_ROOT, re.I)
 
 
 def sanitize_path_str(text: str, replacements: list[tuple[str, str]]) -> str:
@@ -17,5 +14,7 @@ def sanitize_path_str(text: str, replacements: list[tuple[str, str]]) -> str:
         if src:
             out = out.replace(src, dst)
             out = out.replace(src.replace("\\", "/"), dst)
-    out = _PROFILE.sub("<profile>", out)
-    return _MOUNT.sub("<mnt_workspace>", out)
+    # An unrecognized path can be quoted, escaped or part of a path list.
+    # Withhold this argument or free-form command instead of guessing where
+    # the sensitive part ends.
+    return "<redacted-local-path>" if _LOCAL.search(out) else out

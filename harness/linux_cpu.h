@@ -38,7 +38,8 @@ typedef struct _CPU_SAMPLE {
 static
 void
 ReadBenchCpu(
-    CPU_READING *Reading
+    CPU_READING *Reading,
+    int BeforeTiming
     )
 {
     static int LastCpu = -1;
@@ -46,6 +47,7 @@ ReadBenchCpu(
     char Path[128];
     char Value[32];
     ssize_t Length;
+    int After;
 
     Reading->Cpu = sched_getcpu();
     Reading->Khz = 0;
@@ -69,12 +71,18 @@ ReadBenchCpu(
                  LastCpu);
         File = open(Path, O_RDONLY | O_CLOEXEC);
     }
-    if (File >= 0) {
-        Length = pread(File, Value, sizeof(Value) - 1, 0);
-        if (Length > 0 && sched_getcpu() == Reading->Cpu) {
-            Value[Length] = '\0';
-            Reading->Khz = strtoul(Value, NULL, 10);
-        }
+    Length = File >= 0 ? pread(File, Value, sizeof(Value) - 1, 0) : -1;
+    After = sched_getcpu();
+    if (After < 0) {
+        perror("sched_getcpu");
+        exit(BENCH_CPU_ERROR);
+    }
+    if (Length > 0 && After == Reading->Cpu) {
+        Value[Length] = '\0';
+        Reading->Khz = strtoul(Value, NULL, 10);
+    }
+    if (BeforeTiming) {
+        Reading->Cpu = After;
     }
 }
 

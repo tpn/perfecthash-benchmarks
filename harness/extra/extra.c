@@ -392,7 +392,7 @@ RunHash(
             Row = (Index + Pass) % Count;
             memset(Output, 0xff, Size);
 #if defined(_WIN32) || defined(__linux__)
-            ReadBenchCpu(&Rows[Row].CpuSamples[Pass].Before);
+            ReadBenchCpu(&Rows[Row].CpuSamples[Pass].Before, TRUE);
 #endif
             Start = Now();
             for (Repetition = 0; Repetition < Rows[Row].Repetitions;
@@ -401,7 +401,7 @@ RunHash(
             }
             Rows[Row].Times[Pass] = Now() - Start;
 #if defined(_WIN32) || defined(__linux__)
-            ReadBenchCpu(&Rows[Row].CpuSamples[Pass].After);
+            ReadBenchCpu(&Rows[Row].CpuSamples[Pass].After, FALSE);
 #endif
             CHECK(!memcmp(Reference, Output, Size));
         }
@@ -691,7 +691,7 @@ RunPilot(
             memset(Output, 0xff, Bytes);
 #if defined(_WIN32) || defined(__linux__)
             if (Pass) {
-                ReadBenchCpu(&R->CpuSamples[Pass - 1].Before);
+                ReadBenchCpu(&R->CpuSamples[Pass - 1].Before, TRUE);
             }
 #endif
             Start = Pass ? Now() : 0;
@@ -705,7 +705,7 @@ RunPilot(
             if (Pass) {
                 R->Times[Pass - 1] = Now() - Start;
 #if defined(_WIN32) || defined(__linux__)
-                ReadBenchCpu(&R->CpuSamples[Pass - 1].After);
+                ReadBenchCpu(&R->CpuSamples[Pass - 1].After, FALSE);
 #endif
             }
             CHECK(!memcmp(Output, Expected, Bytes));

@@ -118,11 +118,11 @@ struct Case {
                 for(int k=0;k<passes;++k){
                     fill(out.begin(),out.end(),UINT32_MAX);
 #if defined(_WIN32) || defined(__linux__)
-                    if(j && k == 0) ReadBenchCpu(&cpuSamples[j-1].Before);
+                    if(j && k == 0) ReadBenchCpu(&cpuSamples[j-1].Before, true);
 #endif
                     total+=timed(fn);
 #if defined(_WIN32) || defined(__linux__)
-                    if(j && k == passes-1) ReadBenchCpu(&cpuSamples[j-1].After);
+                    if(j && k == passes-1) ReadBenchCpu(&cpuSamples[j-1].After, false);
 #endif
                     demand(out==ref,id+" "+tier+" parity");
                 }
