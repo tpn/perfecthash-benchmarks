@@ -159,6 +159,13 @@ def select_best_per_platform_os(all_runs: list[dict]) -> list[dict]:
     return sorted(best_by_key.values(), key=lambda e: (e["best_ns"], e["platform_slug"], e["os"]))
 
 
+def display_cpu(run: dict) -> str:
+    """Use the processor name consistently across boards with the same SoC."""
+    if run["platform_slug"] == "arm-cortex-a76-bcm2712":
+        return "Broadcom BCM2712 (ARM Cortex-A76)"
+    return run["cpu_model"]
+
+
 def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
     if not leaders:
         return (
@@ -185,7 +192,7 @@ def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
         sha8 = e["perfecthash_short_commit"]
         sha_full = e["perfecthash_commit"]
         lines.append(
-            f"| {idx} | **[{e['cpu_model']}]({e['rel_path']})** | {e['os']} (`{e['arch']}`) | "
+            f"| {idx} | **[{display_cpu(e)}]({e['rel_path']})** | {e['os']} (`{e['arch']}`) | "
             f"**`{e['best_ns']:.3f}`** | **`{e['best_gkeys_s']:.2f}`** | "
             f"`{e['best_hash']}` · `{e['best_tier']}` ({e['winning_compiler']}) | {jit_str} | {hk_str} | "
             f"[`{sha8}`](https://github.com/tpn/perfecthash/commit/{sha_full}) | "
@@ -202,7 +209,7 @@ def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
         min_v = min(v for v in hvals.values() if v is not None)
         cells = [fmt_ns(hvals[h], bold=(hvals[h] == min_v)) for h, _ in MAIN_HASHES]
         pilot_cell = fmt_ns(e["pilot_31k_ns"])
-        lines.append(f"| **{e['cpu_model']}** ({e['os']}) | " + " | ".join(cells) + f" | {pilot_cell} |")
+        lines.append(f"| **{display_cpu(e)}** ({e['os']}) | " + " | ".join(cells) + f" | {pilot_cell} |")
 
     jit_entries = [e for e in leaders if e["jit_best_ns"] is not None]
     if jit_entries:
@@ -216,7 +223,7 @@ def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
             min_j = min(v for v in jvals.values() if v is not None)
             cells = [fmt_ns(jvals[h], bold=(jvals[h] == min_j)) for h, _ in MAIN_HASHES]
             us_cell = f"`{e['jit_warm_us']:.1f} µs`" if e["jit_warm_us"] else "—"
-            lines.append(f"| **{e['cpu_model']}** ({e['os']}) | " + " | ".join(cells) + f" | {us_cell} |")
+            lines.append(f"| **{display_cpu(e)}** ({e['os']}) | " + " | ".join(cells) + f" | {us_cell} |")
 
     # Longitudinal section whenever multiple runs exist for any (platform_slug, os)
     counts_by_key: dict[tuple[str, str], list[dict]] = {}
@@ -234,7 +241,7 @@ def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
                 sha8 = r["perfecthash_short_commit"]
                 sha_full = r["perfecthash_commit"]
                 lines.append(
-                    f"| **{r['cpu_model']}** ({r['os']}) | [`{r['run_id']}`]({r['rel_path']}) | "
+                    f"| **{display_cpu(r)}** ({r['os']}) | [`{r['run_id']}`]({r['rel_path']}) | "
                     f"[`{sha8}`](https://github.com/tpn/perfecthash/commit/{sha_full}) | {r['winning_compiler']} | "
                     f"`{r['best_ns']:.3f}` | {fmt_ns(r['jit_best_ns'])} | {fmt_ns(r['hk_best_ns'])} | @{r['github_user']} |"
                 )

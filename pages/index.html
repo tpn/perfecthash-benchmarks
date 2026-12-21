@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 Trent Nelson
+     SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PerfectHash benchmarks · CPU leaderboard and interactive papers</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body id="top">
+<header>
+  <nav aria-label="Benchmarks">
+    <a class="brand" href="https://github.com/tpn/perfecthash">PerfectHash</a>
+    <a href="#leaderboard">Leaderboard</a>
+    <a href="https://github.com/tpn/perfecthash-benchmarks">GitHub ↗</a>
+  </nav>
+</header>
+<main>
+  <h1>PerfectHash benchmarks</h1>
+  <p class="intro">Explore the paper results or compare single-core lookup times across community submissions.</p>
+  <section class="papers" aria-label="Interactive paper companions">
+    <a class="cpu" href="companions/paper1-cpu.html">
+      <span class="eyebrow">Paper 1 · CPU</span>
+      <h2>Order-preserving hashing</h2>
+      <p>Trace cache occupancy, vary the hash function and see how many lookups pay for a more expensive build.</p>
+      <strong>Explore 24 charts →</strong>
+    </a>
+    <a class="gpu" href="companions/paper2-gpu.html">
+      <span class="eyebrow">Paper 2 · GPU</span>
+      <h2>GPU-native perfect hashing</h2>
+      <p>Change the memory budget, step through peeling and compare the cost of building and querying a resident index.</p>
+      <strong>Explore 12 charts →</strong>
+    </a>
+  </section>
+  <section id="leaderboard">
+    <h2>CPU lookup leaderboard</h2>
+    <p>Fastest validated run per platform and OS on 31,016 keys, ranked by median time per key.
+       Lower is faster. Select a CPU to inspect the run.</p>
+    <div class="scroll" role="region" aria-label="CPU results" tabindex="0">
+      <table>
+        <thead>
+          <tr><th scope="col">Rank</th><th scope="col">CPU &amp; platform</th><th scope="col">OS</th>
+              <th scope="col" class="value">ns/key ↓</th><th scope="col" class="value">Gkeys/s</th>
+              <th scope="col">Hash &amp; implementation</th></tr>
+        </thead>
+        <tbody>
+          $rows
+        </tbody>
+      </table>
+    </div>
+    <p><a href="https://github.com/tpn/perfecthash-benchmarks/blob/main/data/all_runs.csv">All runs (CSV)</a>
+       · <a href="https://github.com/tpn/perfecthash-benchmarks#readme">Methodology and submission guide</a></p>
+  </section>
+</main>
+<footer><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>

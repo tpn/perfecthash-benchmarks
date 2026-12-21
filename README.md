@@ -2,6 +2,13 @@
 
 Reproducible, bit-verified CPU lookup and Speed-of-Light (SOL) benchmarks + community leaderboard for [**PerfectHash**](https://github.com/tpn/perfecthash) across **Apple Silicon (`M1`–`M5`)**, **x86_64 (`AVX2` / `AVX-512`)**, and **ARM64 (`NEON` / `SVE2`)**.
 
+**[View the leaderboard](https://tpn.github.io/perfecthash-benchmarks/)** ·
+**[Paper 1 · CPU explorers](https://tpn.github.io/perfecthash-benchmarks/companions/paper1-cpu.html)** ·
+**[Paper 2 · GPU explorers](https://tpn.github.io/perfecthash-benchmarks/companions/paper2-gpu.html)**
+
+The interactive paper companions open directly in your browser. They load a
+pinned version of Plotly over HTTPS and need no Python or Jupyter installation.
+
 ---
 
 ## Point Your Favorite Coding Agent Here (Zero Manual Setup!)
@@ -55,7 +62,7 @@ An order-preserving `Chm01` perfect hash lookup (`Index(Key) = (Table[v1] + Tabl
 | 14 | **[AMD EPYC 9754](data/amd-epyc-9754/tpn/20261218-linux-x86_64-ca03b8cc)** | Linux (`x86_64`) | **`1.065`** | **`0.94`** | `MultiplyXorShiftMultiplyRX` · `RawDog_SIMD` (RawDog JIT) | `1.065` (128 µs) | `0.122` (`8.22`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
 | 15 | **[ARM Cortex-A725 (DGX Spark GB10)](data/arm-cortex-a725-gb10/tpn/20261218-linux-aarch64-ca03b8cc)** | Linux (`aarch64`) | **`1.215`** | **`0.82`** | `MultiplyXorShiftMultiplyRX` · `RawDog_SIMD` (RawDog JIT) | `1.215` (73 µs) | `0.316` (`3.17`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
 | 16 | **[Intel Xeon E5-2698 v4](data/intel-xeon-e5-2698-v4/tpn/20261217-linux-x86_64-7481eea2)** | Linux (`x86_64`) | **`1.592`** | **`0.63`** | `MultiplyShiftRX` · `AOT_CPP_Native_Scalar` (GCC 14.2.0) | `1.956` (54 µs) | `0.453` (`2.21`) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | [@tpn](https://github.com/tpn) |
-| 17 | **[Broadcom BCM2712 (ARM Cortex-A76, Pi 5)](data/arm-cortex-a76-bcm2712/tpn/20261218-linux-aarch64-ca03b8cc)** | Linux (`aarch64`) | **`2.153`** | **`0.46`** | `MultiplyShiftRX` · `AOT_Rust_Inline` (rustc 1.63.0) | — | — | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
+| 17 | **[Broadcom BCM2712 (ARM Cortex-A76)](data/arm-cortex-a76-bcm2712/tpn/20261218-linux-aarch64-ca03b8cc)** | Linux (`aarch64`) | **`2.153`** | **`0.46`** | `MultiplyShiftRX` · `AOT_Rust_Inline` (rustc 1.63.0) | — | — | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
 | 18 | **[NVIDIA Jetson Orin Nano (ARM Cortex-A78AE)](data/arm-cortex-a78ae-orin/tpn/20261218-linux-aarch64-ca03b8cc)** | Linux (`aarch64`) | **`2.799`** | **`0.36`** | `MultiplyShiftRX` · `AOT_CPP_Portable_Scalar` (GCC 13.3.0) | `2.871` (130 µs) | `0.691` (`1.45`) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | [@tpn](https://github.com/tpn) |
 
 ### 2. All 6 Curated Hash Functions (`31K` Lookup, `ns/key` — Lower Is Faster)
@@ -78,7 +85,7 @@ An order-preserving `Chm01` perfect hash lookup (`Index(Key) = (Table[v1] + Tabl
 | **AMD EPYC 9754** (Linux) | `1.095` | `1.098` | `1.097` | `1.098` | **`1.065`** | `1.101` | `2.104` |
 | **ARM Cortex-A725 (DGX Spark GB10)** (Linux) | `1.241` | `1.239` | `1.248` | `1.254` | **`1.215`** | `1.261` | `4.757` |
 | **Intel Xeon E5-2698 v4** (Linux) | **`1.592`** | `1.598` | `2.020` | `1.762` | `2.390` | `2.082` | `4.883` |
-| **Broadcom BCM2712 (ARM Cortex-A76, Pi 5)** (Linux) | **`2.153`** | `2.167` | `2.195` | `2.494` | `2.877` | `2.972` | `10.610` |
+| **Broadcom BCM2712 (ARM Cortex-A76)** (Linux) | **`2.153`** | `2.167` | `2.195` | `2.494` | `2.877` | `2.972` | `10.610` |
 | **NVIDIA Jetson Orin Nano (ARM Cortex-A78AE)** (Linux) | **`2.799`** | `2.807` | `3.109` | `3.133` | `3.211` | `3.335` | `9.407` |
 
 ### 3. Online `< 60 µs` JIT Only (`RawDog` SIMD / `LLVM` MCJIT, `ns/key`)
@@ -115,8 +122,8 @@ An order-preserving `Chm01` perfect hash lookup (`Index(Key) = (Table[v1] + Tabl
 | **Apple M1** (macOS) | [`20261218-macos-arm64-ca03b8cc`](data/apple-m1/tpn/20261218-macos-arm64-ca03b8cc) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | RawDog JIT | `0.472` | `0.472` | `0.106` | @tpn |
 | **ARM Cortex-A725 (DGX Spark GB10)** (Linux) | [`20261217-linux-aarch64-7481eea2`](data/arm-cortex-a725-gb10/tpn/20261217-linux-aarch64-7481eea2) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | RawDog JIT | `1.219` | `1.219` | `0.475` | @tpn |
 | **ARM Cortex-A725 (DGX Spark GB10)** (Linux) | [`20261218-linux-aarch64-ca03b8cc`](data/arm-cortex-a725-gb10/tpn/20261218-linux-aarch64-ca03b8cc) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | RawDog JIT | `1.215` | `1.215` | `0.316` | @tpn |
-| **Broadcom BCM2712 (ARM Cortex-A76, Pi 5)** (Linux) | [`20261217-linux-aarch64-7481eea2`](data/arm-cortex-a76-bcm2712/tpn/20261217-linux-aarch64-7481eea2) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | GCC 13.3.0 | `2.301` | — | — | @tpn |
-| **Broadcom BCM2712 (ARM Cortex-A76, Pi 5)** (Linux) | [`20261218-linux-aarch64-ca03b8cc`](data/arm-cortex-a76-bcm2712/tpn/20261218-linux-aarch64-ca03b8cc) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | rustc 1.63.0 | `2.153` | — | — | @tpn |
+| **Broadcom BCM2712 (ARM Cortex-A76)** (Linux) | [`20261217-linux-aarch64-7481eea2`](data/arm-cortex-a76-bcm2712/tpn/20261217-linux-aarch64-7481eea2) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | GCC 13.3.0 | `2.301` | — | — | @tpn |
+| **Broadcom BCM2712 (ARM Cortex-A76)** (Linux) | [`20261218-linux-aarch64-ca03b8cc`](data/arm-cortex-a76-bcm2712/tpn/20261218-linux-aarch64-ca03b8cc) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | rustc 1.63.0 | `2.153` | — | — | @tpn |
 | **ARM Cortex-X925 (DGX Spark GB10)** (Linux) | [`20261217-linux-aarch64-7481eea2`](data/arm-cortex-x925-gb10/tpn/20261217-linux-aarch64-7481eea2) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | RawDog JIT | `0.563` | `0.563` | `0.166` | @tpn |
 | **ARM Cortex-X925 (DGX Spark GB10)** (Linux) | [`20261218-linux-aarch64-ca03b8cc`](data/arm-cortex-x925-gb10/tpn/20261218-linux-aarch64-ca03b8cc) | [`ca03b8cc`](https://github.com/tpn/perfecthash/commit/ca03b8ccd5edf35497c3cecf240fe3545202e1de) | RawDog JIT | `0.514` | `0.514` | `0.092` | @tpn |
 | **Intel Core i9-14900K** (Windows) | [`20261217-windows-x86_64-7481eea2`](data/intel-core-i9-14900k/tpn/20261217-windows-x86_64-7481eea2) | [`7481eea2`](https://github.com/tpn/perfecthash/commit/7481eea259da69a99d1c79136a0c17fc491a28fa) | Clang 22.1.3 | `0.459` | `1.128` | `0.286` | @tpn |
@@ -149,6 +156,14 @@ Every run evaluates **48 deterministic `Chm01` tables (`c00..c47`) + 5 `CompactP
 
 ---
 
+## Preview the site
+
+Run `python3 scripts/build_pages_site.py` and open `_site/index.html` or
+serve `_site/` with a static web server. The build reads `data/leaderboard.json`,
+copies the saved notebook exports from `companions/` and checks local links
+and figure payloads. Benchmark submissions update the leaderboard on merge.
+The two paper companions preserve the results from their respective notebooks.
+
 ## Repository Layout
 
 ```text
@@ -157,9 +172,11 @@ perfecthash-benchmarks/
 ├── agents/                          # Modular per-OS/CPU setup & pinning guides (token-friendly!)
 │   ├── macos-apple-silicon.md       # macOS M1–M5 (Base / Pro / Max / Ultra)
 │   ├── linux-x86_64.md              # Linux AMD Zen & Intel Core / Xeon
-│   ├── linux-arm64.md               # Linux/WSL2 ARM64 (Grace, GB10, Graviton, Pi 5, Orin)
+│   ├── linux-arm64.md               # Linux/WSL2 ARM64 (Grace, GB10, Graviton, BCM2712, Orin)
 │   ├── windows-x64-arm64.md         # Windows 11 x64 & ARM64 (Core, Ryzen, Snapdragon X, Grace)
 │   └── submission-and-privacy.md    # Directory schema, privacy scrubbing, & PR checklist
+├── companions/                      # Interactive CPU and GPU paper exports
+├── pages/                           # Leaderboard template and shared stylesheet
 ├── harness/                         # C++17 / C11 / Rust / RawDog / LLVM / HashKeys drivers + SHA-256 manifest
 ├── scripts/                         # Turnkey runner, slug normalizer, privacy validator, & leaderboard builder
 └── data/
@@ -170,4 +187,6 @@ perfecthash-benchmarks/
 
 ## License
 
-Apache License 2.0 — see [`LICENSE`](LICENSE).
+The repository uses the [Apache License 2.0](LICENSE). The
+[Paper 1 CPU companion](companions/paper1-cpu.html) retains the source
+notebook’s BSD 3-Clause license, included in the HTML file.
