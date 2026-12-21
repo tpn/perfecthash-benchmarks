@@ -342,6 +342,9 @@ def validate_cpu_results(raw_dir: Path, sub: dict, hw: dict, toolchain: dict, ro
                 or set(units) - {"Rust"} != set(AOT_UNITS.values()) - {"Rust"}
                 or aot.get("manifest_sha256") != sub["manifest_sha256"]):
             raise ValueError("inconsistent AOT build metadata")
+        for unit, field in (("C", "c_compiler"), ("Native", "cxx_compiler"), ("Rust", "rust_compiler")):
+            if unit in units and units[unit].get("compiler") != toolchain["compilers_and_tools"].get(field):
+                raise ValueError(f"inconsistent compiler identity for {unit}")
     protocols = validate_raw_measurements(raw_dir, manifest, current, args.lookup_only, units, llvm, sub.get("arch"))
     protocols.update(key for key in ("windows_cpu", "linux_cpu") if key in invocations)
     os_name = sub.get("os")
@@ -489,6 +492,11 @@ def validate_run_dir(run_dir: Path, manifest_sha: str, *, data_root: Path | None
             gk = float(r["gkeys_per_s"])
             samples = int(r["samples"])
             queries = int(r["queries"])
+            other_times = ("q1_ns_per_key", "q3_ns_per_key", "min_ns_per_key",
+                           "compile_unit_us", "compile_cold_us", "compile_warm_us")
+            if any(not math.isfinite(float(r[k])) for k in other_times if r.get(k)):
+                errors.append(f"{csv_path}:{idx}: non-finite time")
+                break
             if not (math.isfinite(ns) and math.isfinite(gk) and ns > 0 and gk > 0
                     and samples >= 5 and queries > 0):
                 errors.append(f"{csv_path}:{idx}: non-positive timing or insufficient samples")

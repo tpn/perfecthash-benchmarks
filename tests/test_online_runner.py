@@ -22,6 +22,13 @@ class ReachedExtra(Exception):
 
 
 class OnlineRunnerTests(unittest.TestCase):
+    def test_tool_version_keeps_unrelated_lines(self):
+        output = "Example compiler 1.2\nInstalledDir: /" + "home/Example User/bin\nTarget: arm64"
+        with patch.object(subprocess, "check_output", return_value=output):
+            self.assertEqual(runner.probe_tool_version(["cc"], []), "Example compiler 1.2")
+            self.assertEqual(runner.probe_tool_version(["cc"], [], multiline=True),
+                             "Example compiler 1.2\n<redacted-local-path>\nTarget: arm64")
+
     def run_online(self, *, build_status=0, parity_failure=False, release=False, lookup_only=False):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)

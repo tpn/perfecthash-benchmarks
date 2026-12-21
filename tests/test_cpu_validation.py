@@ -295,6 +295,9 @@ class CpuValidationTests(unittest.TestCase):
         self.hw["cpu_model"] = "Different"
         self.assertIn("CPU model", self.errors())
         self.hw["cpu_model"] = self.sub["cpu_display"]
+        self.toolchain["compilers_and_tools"]["cxx_compiler"] = "Different"
+        self.assertIn("compiler identity", self.errors())
+        del self.toolchain["compilers_and_tools"]["cxx_compiler"]
         self.sub["manifest_sha256"] = next(iter(validator.LEGACY_MANIFEST_SHAS))
         self.assertIn("manifest_sha256 mismatch", self.errors())
         self.sub["manifest_sha256"] = self.digest
@@ -313,6 +316,11 @@ class CpuValidationTests(unittest.TestCase):
             for bad in ("inf", "nan"):
                 self.rows[0][field] = bad
                 self.assertIn("non-positive timing", self.errors())
+            self.rows[0][field] = value
+        for field in ("compile_warm_us", "q1_ns_per_key"):
+            value = self.rows[0][field]
+            self.rows[0][field] = "nan"
+            self.assertIn("non-finite time", self.errors())
             self.rows[0][field] = value
         self.prepare_lookup("Linux")
         path = self.raw / "aot.jsonl"

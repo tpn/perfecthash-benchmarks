@@ -42,8 +42,8 @@ def probe_tool_version(cmd: list[str], replacements: list[tuple[str, str]], mult
         out = subprocess.check_output(cmd, text=True, stderr=subprocess.STDOUT, timeout=5).strip()
         if not out:
             return None
-        cleaned = sanitize_path_str(out, replacements)
-        return cleaned if multiline else cleaned.splitlines()[0]
+        lines = out.splitlines()
+        return "\n".join(sanitize_path_str(line, replacements) for line in (lines if multiline else lines[:1]))
     except Exception:
         return None
 
