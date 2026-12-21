@@ -342,8 +342,11 @@ def validate_cpu_results(raw_dir: Path, sub: dict, hw: dict, toolchain: dict, ro
                 or set(units) - {"Rust"} != set(AOT_UNITS.values()) - {"Rust"}
                 or aot.get("manifest_sha256") != sub["manifest_sha256"]):
             raise ValueError("inconsistent AOT build metadata")
-        for unit, field in (("C", "c_compiler"), ("Native", "cxx_compiler"), ("Rust", "rust_compiler")):
-            if unit in units and units[unit].get("compiler") != toolchain["compilers_and_tools"].get(field):
+        for unit, metadata in units.items():
+            field = {"C": "c_compiler", "Rust": "rust_compiler"}.get(unit, "cxx_compiler")
+            compiler = metadata.get("compiler")
+            if (not isinstance(compiler, str) or not compiler.strip()
+                    or compiler != toolchain["compilers_and_tools"].get(field)):
                 raise ValueError(f"inconsistent compiler identity for {unit}")
     protocols = validate_raw_measurements(raw_dir, manifest, current, args.lookup_only, units, llvm, sub.get("arch"))
     protocols.update(key for key in ("windows_cpu", "linux_cpu") if key in invocations)

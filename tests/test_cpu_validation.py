@@ -262,7 +262,11 @@ class CpuValidationTests(unittest.TestCase):
         self.prepare(os_name, legacy)
         base = json.loads((self.raw / "aot.jsonl").read_text().splitlines()[0])
         tiers = validator.DRIVER_TIERS["aot.jsonl"] - {"AOT_Rust_Inline"}
-        self.toolchain["aot_compilations"] = {validator.AOT_UNITS[t]: {"compile_unit_us": 20} for t in tiers}
+        self.toolchain["compilers_and_tools"].update(c_compiler="cc", cxx_compiler="c++")
+        self.toolchain["aot_compilations"] = {
+            unit: dict(compile_unit_us=20, compiler="cc" if unit == "C" else "c++")
+            for unit in set(validator.AOT_UNITS.values()) - {"Rust"}
+        }
         records = [dict(base, id=f["id"], tier=t, queries=8 * f["n"],
                         isa="portable" if "Portable" in t else "native",
                         is_vector=False if t in ("AOT_C_Shared", "AOT_CPP_Native_ScalarStore") else None,
@@ -297,7 +301,7 @@ class CpuValidationTests(unittest.TestCase):
         self.hw["cpu_model"] = self.sub["cpu_display"]
         self.toolchain["compilers_and_tools"]["cxx_compiler"] = "Different"
         self.assertIn("compiler identity", self.errors())
-        del self.toolchain["compilers_and_tools"]["cxx_compiler"]
+        self.toolchain["compilers_and_tools"]["cxx_compiler"] = "c++"
         self.sub["manifest_sha256"] = next(iter(validator.LEGACY_MANIFEST_SHAS))
         self.assertIn("manifest_sha256 mismatch", self.errors())
         self.sub["manifest_sha256"] = self.digest
@@ -389,7 +393,8 @@ class CpuValidationTests(unittest.TestCase):
         self.inv["runner_argv"].append("--pin-cpu=2")
         self.assertIn("macOS affinity", self.errors())
         self.inv["runner_argv"].pop()
-        self.toolchain["aot_compilations"]["Rust"] = {}
+        self.toolchain["aot_compilations"]["Rust"] = {"compiler": "rustc"}
+        self.toolchain["compilers_and_tools"]["rust_compiler"] = "rustc"
         self.assertIn("AOT build", self.errors())
         build = json.loads((self.raw / "aot-build.json").read_bytes())
         build["units"] = self.toolchain["aot_compilations"]
@@ -407,6 +412,12 @@ class CpuValidationTests(unittest.TestCase):
         self.prepare_lookup("Linux")
         build_file = self.raw / "aot-build.json"
         build = json.loads(build_file.read_bytes())
+        for unit, compiler in (("Native", None), ("Portable", "other"), ("ScalarStore", 123)):
+            metadata = self.toolchain["aot_compilations"][unit]
+            metadata["compiler"] = compiler
+            build_file.write_text(json.dumps(dict(build, units=self.toolchain["aot_compilations"])))
+            self.assertIn("compiler identity", self.errors())
+            metadata["compiler"] = "c++"
         for change in (dict(cpu="other"), dict(arch="arm64"), dict(cases=["c00"])):
             build_file.write_text(json.dumps(dict(build, **change)))
             self.assertIn("AOT build", self.errors())
