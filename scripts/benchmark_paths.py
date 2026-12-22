@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Trent Nelson
 # SPDX-License-Identifier: Apache-2.0
 """Sanitize paths in runner arguments, compiler commands and version strings."""
+import os
 from pathlib import Path
 import re
 
@@ -21,7 +22,9 @@ def sanitize_path_str(text: str, replacements: list[tuple[str, str]]) -> str:
     if _LOCAL.search(out):
         home = str(Path.home())
         if _LOCAL.search(home):
-            out = out.replace(home + "\\", "<profile>\\")
+            # On POSIX a backslash can escape a space in another name.
+            if os.name == "nt":
+                out = out.replace(home + "\\", "<profile>\\")
             out = out.replace(home.replace("\\", "/") + "/", "<profile>/")
     # An unrecognized path can be quoted, escaped or part of a path list.
     # Withhold this argument or free-form command instead of guessing where

@@ -205,6 +205,7 @@ class CpuValidationTests(unittest.TestCase):
             self.assertEqual(sanitize_path_str(cmd, []), "<profile>/llvm/bin/clang -O3 -mcpu=native -c file.c")
             self.assertEqual(sanitize_path_str("clang 17.0 " + home + "/llvm", []), "clang 17.0 <profile>/llvm")
             self.assertEqual(sanitize_path_str(home + " extra/llvm", []), "<redacted-local-path>")
+            self.assertEqual(sanitize_path_str(home + r"\ extra/llvm", []), "<redacted-local-path>")
 
     def test_same_row_count_different_identity_or_timing(self):
         self.prepare()
