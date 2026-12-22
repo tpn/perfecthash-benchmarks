@@ -587,7 +587,7 @@ def main() -> None:
 
     default_cc = os.environ.get("CC", "clang" if sys.platform == "darwin" else "cc")
     default_cxx = os.environ.get("CXX", "clang++" if sys.platform == "darwin" else "c++")
-    rust_bin = os.environ.get("RUSTC", "rustc")
+    rust_unit = aot_meta.get("units", {}).get("Rust", {})
     toolchain = {
         "schema_version": 2,
         "perfecthash_source": ph_meta,
@@ -595,8 +595,8 @@ def main() -> None:
         "compilers_and_tools": {
             "c_compiler": aot_meta.get("units", {}).get("C", {}).get("compiler") or probe_tool_version([default_cc, "--version"], replacements),
             "cxx_compiler": aot_meta.get("units", {}).get("Native", {}).get("compiler") or probe_tool_version([default_cxx, "--version"], replacements),
-            "rust_compiler": aot_meta.get("units", {}).get("Rust", {}).get("compiler") or probe_tool_version([rust_bin, "--version"], replacements),
-            "rust_verbose": probe_tool_version([rust_bin, "--version", "--verbose"], replacements, multiline=True) if shutil.which(rust_bin) else None,
+            "rust_compiler": rust_unit.get("compiler"),
+            "rust_verbose": rust_unit.get("verbose"),
             "cmake": probe_tool_version(["cmake", "--version"], replacements),
             "ninja": probe_tool_version(["ninja", "--version"], replacements) if shutil.which("ninja") else None,
             "llvm_cmake_dir": sanitize_path_str(llvm_dir, replacements) if llvm_dir else None,

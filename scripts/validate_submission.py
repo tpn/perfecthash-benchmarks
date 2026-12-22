@@ -287,6 +287,8 @@ def validate_cpu_results(raw_dir: Path, sub: dict, hw: dict, toolchain: dict, ro
     argv = invocations.get("runner_argv", [])
     if not isinstance(argv, list) or any(not isinstance(arg, str) for arg in argv):
         raise ValueError("runner_argv must be an array of strings")
+    if sub.get("schema_version") == 2 and (not argv or not argv[0].strip() or argv[0].startswith("-")):
+        raise ValueError("runner_argv must include the benchmark runner")
     flags = argparse.ArgumentParser(add_help=False, exit_on_error=False, allow_abbrev=False)
     flags.add_argument("--pin-cpu")
     flags.add_argument("--aot-cpu", default="native")
@@ -353,6 +355,19 @@ def validate_cpu_results(raw_dir: Path, sub: dict, hw: dict, toolchain: dict, ro
             if (not isinstance(command, list) or len(command) < 4 or command[-2] != "-o"
                     or not all(isinstance(arg, str) and arg.strip() for arg in command)):
                 raise ValueError(f"missing compiler command for {unit}")
+            command = [arg.replace("\\", "/") for arg in command]
+            source = {"C": "<harness_aot>/lookup.c", "Rust": "<tmp>/inline.rs"}.get(
+                unit, "<harness_aot>/driver.cpp")
+            if (source not in command[1:-2] or not metadata.get("file")
+                    or command[-1] != f"<aot_build>/{metadata['file']}"
+                    or ("-DAOT_PORTABLE" in command) != (unit == "Portable")
+                    or ("-DAOT_SCALAR_STORE" in command) != (unit == "ScalarStore")):
+                raise ValueError(f"inconsistent compiler command for {unit}")
+            if unit == "Rust":
+                verbose = metadata.get("verbose")
+                if (not isinstance(verbose, str) or not verbose or verbose.splitlines()[0] != compiler
+                        or verbose != toolchain["compilers_and_tools"].get("rust_verbose")):
+                    raise ValueError("inconsistent verbose Rust compiler identity")
     protocols = validate_raw_measurements(raw_dir, manifest, current, args.lookup_only, units, llvm, sub.get("arch"))
     protocols.update(key for key in ("windows_cpu", "linux_cpu") if key in invocations)
     os_name = sub.get("os")

@@ -32,7 +32,9 @@ def sanitize_path_str(text: str, replacements: list[tuple[str, str]]) -> str:
         else:
             separator = "(?=/)"
         out = re.sub(prefix + separator, "<profile>", out)
-        if re.search(prefix, out):
+        # Withhold ambiguous prefixes and shell-escaped POSIX homes.
+        remaining = out if isinstance(home, PureWindowsPath) else re.sub(r"\\(.)", r"\1", out)
+        if re.search(prefix, out) or re.search(prefix, remaining):
             return REDACTED
     # A relative path can leave the profile even after the project or
     # build directory has been replaced with a placeholder.

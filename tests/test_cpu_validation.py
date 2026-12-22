@@ -217,6 +217,11 @@ class CpuValidationTests(unittest.TestCase):
                 sibling = home / ".." / "another" / "bin"
                 self.assertEqual(sanitize_path_str("-I" + str(sibling), []), "<redacted-local-path>")
 
+    def test_escaped_custom_home(self):
+        with patch.object(Path, "home", return_value=PurePosixPath("/srv/accounts/Example One")):
+            cmd = r"cc -I/srv/accounts/Example\ One/include"
+            self.assertEqual(sanitize_path_str(cmd, []), "<redacted-local-path>")
+
     def test_mixed_windows_paths_and_project_traversal(self):
         windows = PureWindowsPath(r"D:\Profiles\Example")
         with patch.object(Path, "home", return_value=windows):
@@ -294,11 +299,13 @@ class CpuValidationTests(unittest.TestCase):
         tiers = validator.DRIVER_TIERS["aot.jsonl"] - {"AOT_Rust_Inline"}
         self.toolchain["compilers_and_tools"].update(c_compiler="cc", cxx_compiler="c++")
         self.sub["cxx_compiler"] = "c++"
-        self.toolchain["aot_compilations"] = {
-            unit: dict(compile_unit_us=20, compiler="cc" if unit == "C" else "c++",
-                       cmd=["cc" if unit == "C" else "c++", "input", "-o", "output"])
-            for unit in set(validator.AOT_UNITS.values()) - {"Rust"}
-        }
+        units = self.toolchain["aot_compilations"] = {}
+        for unit in set(validator.AOT_UNITS.values()) - {"Rust"}:
+            compiler = "cc" if unit == "C" else "c++"
+            source = "lookup.c" if unit == "C" else "driver.cpp"
+            flags = {"Portable": ["-DAOT_PORTABLE"], "ScalarStore": ["-DAOT_SCALAR_STORE"]}.get(unit, [])
+            units[unit] = dict(compile_unit_us=20, compiler=compiler, file=unit,
+                               cmd=[compiler, *flags, f"<harness_aot>/{source}", "-o", f"<aot_build>/{unit}"])
         records = [dict(base, id=f["id"], tier=t, queries=8 * f["n"],
                         isa="portable" if "Portable" in t else "native",
                         is_vector=False if t in ("AOT_C_Shared", "AOT_CPP_Native_ScalarStore") else None,
@@ -313,7 +320,7 @@ class CpuValidationTests(unittest.TestCase):
                   for k, n in sizes.items()]
         (self.raw / "extra.jsonl").write_text("\n".join(map(json.dumps, pilots)))
         self.rebuild(legacy)
-        self.inv.setdefault("runner_argv", []).append("--lookup-only")
+        self.inv.setdefault("runner_argv", ["run.py"]).append("--lookup-only")
         prefix = ["taskset", "-c", "2"] if os_name in ("Linux", "WSL2") else []
         self.inv["cpu_pinning_prefix"] = prefix
         self.inv["aot_stage_cmd"] = prefix + ["python", "-B", "<harness>/aot/run.py", "<fixtures>", "<aot_build>"]
@@ -428,7 +435,9 @@ class CpuValidationTests(unittest.TestCase):
         self.inv["runner_argv"].append("--pin-cpu=2")
         self.assertIn("macOS affinity", self.errors())
         self.inv["runner_argv"].pop()
-        self.toolchain["aot_compilations"]["Rust"] = {"compiler": "rustc", "cmd": ["rustc", "input.rs", "-o", "output"]}
+        self.toolchain["aot_compilations"]["Rust"] = dict(
+            compiler="rustc", verbose="rustc", file="output",
+            cmd=["rustc", "<tmp>/inline.rs", "-o", "<aot_build>/output"])
         self.toolchain["compilers_and_tools"]["rust_compiler"] = "rustc"
         self.assertIn("AOT build", self.errors())
         build = json.loads((self.raw / "aot-build.json").read_bytes())
@@ -436,6 +445,8 @@ class CpuValidationTests(unittest.TestCase):
         (self.raw / "aot-build.json").write_text(json.dumps(build))
         self.assertIn("compiler identity", self.errors())
         self.sub["rust_compiler"] = "rustc"
+        self.assertIn("verbose Rust", self.errors())
+        self.toolchain["compilers_and_tools"]["rust_verbose"] = "rustc"
         self.assertIn("AOT_Rust", self.errors())
         self.inv["runner_argv"].append("--no-rust")
         self.assertIn("optional", self.errors())
@@ -458,6 +469,13 @@ class CpuValidationTests(unittest.TestCase):
             build_file.write_text(json.dumps(dict(build, units=self.toolchain["aot_compilations"])))
             self.assertIn("compiler command", self.errors())
         unit_c["cmd"] = command
+        units = self.toolchain["aot_compilations"]
+        portable = units["Portable"]["cmd"]
+        for bad in (units["Native"]["cmd"], portable[:1] + portable[2:], portable[:-1] + ["wrong"]):
+            units["Portable"]["cmd"] = bad
+            build_file.write_text(json.dumps(dict(build, units=units)))
+            self.assertIn("compiler command", self.errors())
+        units["Portable"]["cmd"] = portable
         for value in (None, 123, "", "  ", "<redacted-local-path>", " <redacted-local-path> "):
             self.toolchain["aot_compilations"]["C"]["compiler"] = value
             self.toolchain["compilers_and_tools"]["c_compiler"] = value
@@ -489,7 +507,11 @@ class CpuValidationTests(unittest.TestCase):
 
     def test_full_capture_requires_invoked_online_backends(self):
         self.prepare_lookup("macOS")
+        self.inv.pop("runner_argv")
+        self.assertIn("runner_argv", self.errors())
         self.inv["runner_argv"] = []
+        self.assertIn("runner_argv", self.errors())
+        self.inv["runner_argv"] = ["run.py"]
         self.sub["llvm_mcjit_enabled"] = self.toolchain["compilers_and_tools"]["llvm_mcjit_enabled"] = True
         self.inv["online_llvm_stage_cmd"] = ["online", "<fixtures>", "0", "47", "llvm"]
         self.inv["online_rawdog_stage_cmd"] = ["online", "<fixtures>", "0", "47", "raw"]

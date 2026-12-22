@@ -119,7 +119,11 @@ def main():
 
         def build(unit, compiler, flags, file):
             cmd = [*compiler, *flags, "-o", str(out / file)]
-            version = subprocess.check_output([*compiler, "--version"], text=True).splitlines()[0]
+            probe = [*compiler, "--version"]
+            if unit == "Rust":
+                probe.append("--verbose")
+            lines = subprocess.check_output(probe, text=True).splitlines()
+            version = lines[0]
             print(f"AOT {unit}: {version}", file=sys.stderr, flush=True)
             start = None if args.no_build_timings else time.perf_counter_ns()
             subprocess.run(cmd, check=True)
@@ -127,6 +131,9 @@ def main():
             clean_cmd = [sanitize_arg(c, replacements) for c in cmd]
             units[unit] = dict(file=file, compiler=sanitize_arg(version, replacements),
                                cmd=clean_cmd, compile_unit_us=us)
+            if unit == "Rust":
+                # Capture the version under the same PATH used to build.
+                units[unit]["verbose"] = "\n".join(sanitize_arg(line, replacements) for line in lines)
 
         generate(cases, tmp)
         build("C", cc, ["-std=c11", "-O3", native, *pic, *bind, "-I", str(tmp),
