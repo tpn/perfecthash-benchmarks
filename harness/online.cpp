@@ -11,6 +11,11 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#include "windows_cpu.h"
+#elif defined(__linux__)
+#include "linux_cpu.h"
+#endif
 using namespace std;
 using Clock=chrono::steady_clock;
 using Word=uint32_t;
@@ -103,12 +108,22 @@ struct Case {
                 <<",\"lanes\":"<<lanes<<",\"is_vector\":"<<((state&2)?"true":"false");
         };
         auto measure=[&](string tier,auto fn){
+            constexpr int sampleCount=9, passes=8;
             vector<uint64_t> samples;
-            for(int j=0;j<10;++j){
+#if defined(_WIN32) || defined(__linux__)
+            CPU_SAMPLE cpuSamples[sampleCount];
+#endif
+            for(int j=0;j<=sampleCount;++j){
                 uint64_t total=0;
-                for(int k=0;k<8;++k){
+                for(int k=0;k<passes;++k){
                     fill(out.begin(),out.end(),UINT32_MAX);
+#if defined(_WIN32) || defined(__linux__)
+                    if(j && k == 0) ReadBenchCpu(&cpuSamples[j-1].Before, true);
+#endif
                     total+=timed(fn);
+#if defined(_WIN32) || defined(__linux__)
+                    if(j && k == passes-1) ReadBenchCpu(&cpuSamples[j-1].After, false);
+#endif
                     demand(out==ref,id+" "+tier+" parity");
                 }
                 if(j)samples.push_back(total);
@@ -120,9 +135,13 @@ struct Case {
                 auto warm=builds; sort(warm.begin()+1,warm.end());
                 cout<<"],\"compile_warm_us\":"<<warm[1+(warm.size()-1)/2];
             }
-            cout<<",\"status\":\"ok\",\"queries\":"<<8*n<<",\"samples_ns\":[";
+            cout<<",\"status\":\"ok\",\"queries\":"<<passes*n<<",\"samples_ns\":[";
             for(size_t k=0;k<samples.size();++k)cout<<(k?",":"")<<samples[k];
-            cout<<"]}"<<endl;
+            cout<<"]";
+#if defined(_WIN32) || defined(__linux__)
+            PrintBenchCpu(cpuSamples, sampleCount);
+#endif
+            cout<<"}"<<endl;
         };
         auto scalar=[&](){
             int32_t rc=0;
@@ -161,7 +180,12 @@ struct Case {
                     rc=PhOnlineJitCompileTableEx(ctx,table.get(),backend,w,cap,
                         PH_ONLINE_JIT_COMPILE_FLAG_STRICT_VECTOR_WIDTH,&effective,&actual);
                     auto ns=chrono::duration_cast<chrono::nanoseconds>(Clock::now()-t0).count();
-                    if(rc)break;
+                    if(rc){
+                        // The standalone online ABI returns PH_E_NOT_IMPLEMENTED
+                        // for an unsupported backend or width.
+                        if(j || uint32_t(rc)!=0xE0040230u) check(rc,"JIT compilation");
+                        break;
+                    }
                     demand(effective==backend && actual==w,id+" unexpected backend or width");
                     builds.push_back(ns/1000.);
                     state=InspectBatch(table.get(),w,raw,&lanes);
@@ -191,6 +215,9 @@ struct Case {
 };
 int main(int argc,char **argv)try{
     demand(argc>1,"online fixtures [first last [raw|llvm]]");
+#ifdef _WIN32
+    ConfigureWindowsCpu();
+#endif
     string dir=string(argv[1])+"/";
     ifstream in(dir+"cases.txt");
     int first=argc>2?stoi(argv[2]):0, last=argc>3?stoi(argv[3]):47;

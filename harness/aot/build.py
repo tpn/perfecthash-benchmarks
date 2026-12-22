@@ -17,20 +17,12 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parents[1] / "scripts"))
+from benchmark_paths import sanitize_path_str as sanitize_arg  # noqa: E402
+
 HASHES = ("MultiplyShiftR", "MultiplyShiftRX", "Mulshrolate2RX", "Mulshrolate4RX",
           "XorShiftMultiplyRX", "MultiplyXorShiftMultiplyRX")
 GRAPHS = ("ClassicPow2", "BipartiteFastRange")
-
-
-def sanitize_arg(arg: str, replacements: list[tuple[str, str]]) -> str:
-    out = str(arg)
-    for src, dst in sorted(replacements, key=lambda kv: len(kv[0]), reverse=True):
-        if src:
-            out = out.replace(src, dst)
-            out = out.replace(src.replace("\\", "/"), dst)
-    out = re.sub(r"(/Users|/home)/[^/\s]+", r"\1/<user>", out)
-    out = re.sub(r"[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s]+", r"C:/Users/<user>", out)
-    return out
 
 
 def generate(cases, tmp):
@@ -127,7 +119,11 @@ def main():
 
         def build(unit, compiler, flags, file):
             cmd = [*compiler, *flags, "-o", str(out / file)]
-            version = subprocess.check_output([*compiler, "--version"], text=True).splitlines()[0]
+            probe = [*compiler, "--version"]
+            if unit == "Rust":
+                probe.append("--verbose")
+            lines = subprocess.check_output(probe, text=True).splitlines()
+            version = lines[0]
             print(f"AOT {unit}: {version}", file=sys.stderr, flush=True)
             start = None if args.no_build_timings else time.perf_counter_ns()
             subprocess.run(cmd, check=True)
@@ -135,6 +131,9 @@ def main():
             clean_cmd = [sanitize_arg(c, replacements) for c in cmd]
             units[unit] = dict(file=file, compiler=sanitize_arg(version, replacements),
                                cmd=clean_cmd, compile_unit_us=us)
+            if unit == "Rust":
+                # Capture the version under the same PATH used to build.
+                units[unit]["verbose"] = "\n".join(sanitize_arg(line, replacements) for line in lines)
 
         generate(cases, tmp)
         build("C", cc, ["-std=c11", "-O3", native, *pic, *bind, "-I", str(tmp),
@@ -161,7 +160,9 @@ def main():
                       "libinline" + suffix)
             except (subprocess.CalledProcessError, OSError) as err:
                 print(f"Rust compiler failed: {err}", file=sys.stderr)
-                metadata["rust_skip"] = sanitize_arg(str(err), replacements)
+                # Exception text can contain a repr of the entire command,
+                # including escaped local paths. Keep details on stderr.
+                metadata["rust_skip"] = "compiler failed"
         else:
             metadata["rust_skip"] = "disabled" if args.no_rust else "rustc unavailable"
     meta.write_text(json.dumps(metadata, indent=2) + "\n")

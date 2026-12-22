@@ -54,7 +54,7 @@ def summarize_run(run_dir: Path) -> dict:
     hw = json.loads((run_dir / "hardware.json").read_text())
     tc_path = run_dir / "toolchain.json"
     tc = json.loads(tc_path.read_text()) if tc_path.is_file() else {}
-    with (run_dir / "results.csv").open(newline="") as fp:
+    with (run_dir / "results.csv").open(encoding="utf-8", newline="") as fp:
         rows = list(csv.DictReader(fp))
 
     best_31k: dict[str, tuple[float, dict]] = {}
@@ -252,7 +252,7 @@ def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
 
 
 def write_csv(path: Path, cols: list[str], rows: list[dict]) -> None:
-    with path.open("w", newline="") as fp:
+    with path.open("w", encoding="utf-8", newline="") as fp:
         writer = csv.DictWriter(fp, fieldnames=cols, extrasaction="ignore")
         writer.writeheader()
         for e in rows:
@@ -275,7 +275,7 @@ def main() -> None:
 
     block = render_markdown(leaders, all_runs)
     readme_path = ROOT / "README.md"
-    readme_text = readme_path.read_text()
+    readme_text = readme_path.read_text(encoding="utf-8")
     if BEGIN_MARKER not in readme_text or END_MARKER not in readme_text:
         raise RuntimeError(f"README.md missing {BEGIN_MARKER} / {END_MARKER}")
 
@@ -299,13 +299,13 @@ def main() -> None:
         if leaders:
             for fname, expected in (("data/leaderboard.json", lb_json), ("data/all_runs.json", all_json)):
                 p = ROOT / fname
-                if not p.is_file() or p.read_text() != expected:
+                if not p.is_file() or p.read_text(encoding="utf-8") != expected:
                     print(f"ERROR: {fname} is out of sync; run `python3 scripts/rebuild_leaderboard.py`.", file=sys.stderr)
                     sys.exit(1)
         print(f"Leaderboard check passed ({len(leaders)} platform/OS leader(s) across {len(all_runs)} total run(s)).")
         return
 
-    readme_path.write_text(updated_readme)
+    readme_path.write_text(updated_readme, encoding="utf-8")
     if leaders:
         (ROOT / "data/leaderboard.json").write_text(lb_json)
         (ROOT / "data/all_runs.json").write_text(all_json)

@@ -3,14 +3,22 @@
 # SPDX-License-Identifier: Apache-2.0
 """Validate benchmark submission directories for schema, toolchain/flag provenance, oracle parity, and zero PII."""
 import argparse
+from collections import Counter
 import csv
 import hashlib
 import json
+import math
 from pathlib import Path
 import re
 import sys
 
+from benchmark_paths import MOUNT_ROOT, PROFILE_ROOT, REDACTED
+from linux_cpu import linux_summary
+from raw_measurements import raw_measurements
+from windows_cpu import windows_affinity, windows_summary
+
 ROOT = Path(__file__).resolve().parent.parent
+MANIFEST = ROOT / "harness/manifest/manifest.json"
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 GH_USER_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
 RUN_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9_]+)*$")
@@ -24,27 +32,400 @@ REQUIRED_RESULT_COLS = {
     "ns_per_key", "q1_ns_per_key", "q3_ns_per_key", "min_ns_per_key", "gkeys_per_s",
 }
 
+AOT_UNITS = {
+    "AOT_C_Shared": "C",
+    "AOT_Rust_Inline": "Rust",
+    "AOT_CPP_Native_Scalar": "Native",
+    "AOT_CPP_Native_Batch": "Native",
+    "AOT_CPP_Native_ScalarStore": "ScalarStore",
+    "AOT_CPP_Portable_Scalar": "Portable",
+    "AOT_CPP_Portable_Batch": "Portable",
+}
+
+DRIVER_TIERS = {
+    "aot.jsonl": set(AOT_UNITS),
+    "online.jsonl": {
+        "C_Portable_Scalar", "C_Portable_BatchPrefetch", "RawDog_Scalar_API",
+        "RawDog_Emitted_Scalar_Batch", "RawDog_SIMD", "LLVM_MCJIT_Scalar", "LLVM_MCJIT_Batch",
+    },
+    "extra.jsonl": {"HashKeys", "CompactPilot_C_Prefetch", "CompactPilot_RawDog"},
+}
+
 PII_PATTERNS = [
-    (re.compile(r"/(?:Users|home)/(?!<user>\b)[A-Za-z0-9._-]+/"), "unsanitized Unix user home path"),
-    (re.compile(r"[A-Za-z]:\\\\Users\\\\(?!<user>\b)[A-Za-z0-9._-]+\\\\", re.I), "unsanitized Windows user path"),
-    (re.compile(r"[A-Za-z]:/Users/(?!<user>\b)[A-Za-z0-9._-]+/", re.I), "unsanitized Windows user path"),
-    (re.compile(r"/mnt/[a-z0-9_-]+/", re.I), "local /mnt/ mount path"),
+    (re.compile(PROFILE_ROOT + r'(?![\\/]|<user>(?:[\\/"]|$))', re.I), "unsanitized user profile path"),
+    (re.compile(MOUNT_ROOT, re.I), "local mount path"),
     (re.compile(r"\b(?:private cpu|preprod|colossus)\b", re.I), "restricted internal identifier"),
     (re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "email address in data payload"),
 ]
 
 
 def scan_text_for_pii(path: Path, errors: list[str]) -> None:
-    text = path.read_text(errors="replace")
+    text = path.read_text(encoding="utf-8", errors="replace")
+    # Check strings after decoding JSON escapes, including escaped path
+    # separators. Keep the raw scan for malformed files and non-JSON data.
+    if path.suffix in (".json", ".jsonl") and "\\" in text:
+        decoded = []
+        for record in (text.splitlines() if path.suffix == ".jsonl" else [text]):
+            try:
+                # Retain duplicate names so a later entry cannot hide a path.
+                value = json.loads(record, object_pairs_hook=list)
+            except ValueError:
+                continue
+            decoded.append(json.dumps(value, ensure_ascii=False))
+        text += "\n" + "\n".join(decoded)
     for regex, reason in PII_PATTERNS:
-        m = regex.search(text)
-        if m:
-            errors.append(f"{path.relative_to(ROOT)}: found {reason} ({m.group(0)!r})")
+        if regex.search(text):
+            errors.append(f"{path.relative_to(ROOT)}: found {reason}")
 
 
-def validate_run_dir(run_dir: Path, manifest_sha: str) -> list[str]:
+def check_dispatch(row: dict, case: dict, where: str) -> None:
+    """Match successful vector claims to the native driver's dispatch evidence."""
+    tier = row["tier"]
+    isa, width = row.get("isa"), row.get("width")
+    if tier in AOT_UNITS:
+        unit = AOT_UNITS[tier]
+        vector = False if unit in ("C", "ScalarStore") else None
+        if (width != 1 or isa != ("portable" if unit == "Portable" else "native")
+                or row["is_vector"] is not vector):
+            raise ValueError(f"{where} invalid AOT dispatch evidence")
+    elif tier.startswith("C_Portable_"):
+        if (width != 1 or isa != "scalar" or row.get("is_vector") is not False
+                or row.get("jit_state") != 0 or row.get("lanes") != 0):
+            raise ValueError(f"{where} invalid portable dispatch evidence")
+    elif tier == "HashKeys":
+        widths = {"Scalar": 1, "NEON": 4, "AVX2": 8, "AVX-512": 16}
+        bits = 16 if case["bits"] == 16 and case["elements"] <= 65_536 else 32
+        if (isa not in widths or width != widths[isa] or row.get("is_vector") is not (width != 1)
+                or row.get("vertex_bits") != bits):
+            raise ValueError(f"{where} inconsistent HashKeys dispatch evidence")
+    elif tier == "CompactPilot_C_Prefetch":
+        if isa != "Scalar" or width != 1 or row.get("is_vector") is not False:
+            raise ValueError(f"{where} invalid scalar pilot measurement")
+    elif tier == "CompactPilot_RawDog":
+        if (isa not in ("AVX2", "AVX-512", "NEON-staging", "SVE2") or width != 16
+                or row.get("is_vector") is not (isa != "NEON-staging")):
+            raise ValueError(f"{where} invalid pilot dispatch evidence")
+    elif tier == "RawDog_SIMD":
+        # A wider logical batch can consist of multiple native vectors.
+        lanes = {"NEON": 4, "AVX128": 4, "AVX2": 8, "AVX512": 16}
+        if (width not in (4, 8, 16) or row.get("jit_state") != 31 or row.get("is_vector") is not True
+                or isa not in lanes or row.get("lanes") != lanes[isa] or lanes[isa] > width):
+            raise ValueError(f"{where} inconsistent RawDog SIMD dispatch evidence")
+    elif tier in ("RawDog_Scalar_API", "RawDog_Emitted_Scalar_Batch"):
+        if (isa != "scalar" or width != 1 or row.get("is_vector") is not False
+                or row.get("jit_state") != 9 or row.get("lanes") != 0):
+            raise ValueError(f"{where} invalid scalar RawDog binding")
+    elif tier.startswith("LLVM_MCJIT_"):
+        state = row.get("jit_state")
+        scalar = tier == "LLVM_MCJIT_Scalar"
+        if (type(state) is not int or not state & 1 or state & ~15 or row.get("lanes") != 0
+                or (scalar and state & 6) or row.get("is_vector") is not bool(state & 2)
+                or isa != ("scalar" if scalar else "LLVM")
+                or width not in ((1,) if scalar else (4, 8, 16))):
+            raise ValueError(f"{where} invalid LLVM binding")
+
+
+def validate_raw_measurements(raw_dir: Path, manifest: list[dict], current: bool, lookup_only: bool,
+                              units: dict, llvm: bool, arch: str) -> set[str]:
+    """Check driver records before normalization can replace fixture fields."""
+    by_id = {f["id"]: f for f in manifest}
+    by_case = {(f["fixture"], f["graph"], f["bits"], f["hash"]): f for f in manifest}
+    sizes = {f["fixture"]: f["n"] for f in manifest}
+    sizes.update({"Uniform32_1000000": 1_000_000, "Uniform32_10000000": 10_000_000})
+    protocols = set()
+    seen = set()
+    emitted = set()
+    scalar_builds = {}
+    for name, where, row in raw_measurements(raw_dir):
+        if "windows_samples" in row or "windows_qos" in row:
+            protocols.add("windows_cpu")
+        if "linux_samples" in row:
+            protocols.add("linux_cpu")
+        if not (current or "windows_samples" in row or "linux_samples" in row):
+            continue
+
+        tier = row.get("tier")
+        if tier not in DRIVER_TIERS[name]:
+            raise ValueError(f"{where} unexpected measurement tier")
+        if current and lookup_only and name != "aot.jsonl" and tier != "CompactPilot_C_Prefetch":
+            raise ValueError(f"{where} unexpected measurement in lookup-only capture")
+        supported = row.get("status") == "ok"
+        if not supported and row.get("status") != "unsupported":
+            raise ValueError(f"{where} invalid measurement status")
+        if current:
+            if type(row.get("width")) is not int:
+                raise ValueError(f"{where} invalid measurement width")
+            isa = row.get("isa")
+            if ((isa in ("NEON", "NEON-staging", "SVE2") and arch not in ("arm64", "aarch64"))
+                    or (isa in ("AVX128", "AVX2", "AVX512", "AVX-512") and arch not in ("x86_64", "amd64"))):
+                raise ValueError(f"{where} {isa} incompatible with {arch}")
+            # Only a driver that compiled code can report its cost.
+            compilation = {k for k in row if k.startswith("compile_")}
+            expected = set()
+            if supported and name == "aot.jsonl":
+                expected = {"compile_unit", "compile_unit_us"}
+            elif supported and tier.startswith(("RawDog_", "LLVM_MCJIT_")):
+                expected = {"compile_warm_us", "compile_cold_us", "compile_samples_us"}
+            elif supported and tier == "CompactPilot_RawDog" and compilation:
+                expected = {"compile_warm_us", "compile_cold_us"}
+            if compilation != expected:
+                raise ValueError(f"{where} inconsistent compilation fields")
+            for field in compilation - {"compile_unit", "compile_samples_us"}:
+                value = row[field]
+                if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+                    raise ValueError(f"{where} invalid {field}")
+            if (("rc" in row) != (not supported and name == "online.jsonl")
+                    or ("reason" in row) != (not supported and tier == "CompactPilot_RawDog")):
+                raise ValueError(f"{where} inconsistent status fields")
+        if not supported:
+            if any(k in row for k in ("samples_ns", "windows_samples", "linux_samples", "queries")):
+                raise ValueError(f"{where} invalid measurement status")
+            if tier == "CompactPilot_RawDog":
+                if (row.get("reason") != "PH_E_NOT_IMPLEMENTED" or row.get("width") != 16
+                        or row.get("isa") not in ("AVX2", "AVX-512", "NEON-staging", "SVE2")
+                        or row.get("is_vector") is not None):
+                    raise ValueError(f"{where} invalid unsupported pilot record")
+            elif (tier not in ("RawDog_SIMD", "RawDog_Scalar_API", "LLVM_MCJIT_Scalar", "LLVM_MCJIT_Batch")
+                  or row.get("rc") != "0xE0040230"  # PH_E_NOT_IMPLEMENTED
+                  or row.get("jit_state") != 0 or row.get("lanes") != 0 or row.get("is_vector") is not False
+                  or row.get("isa") != ("scalar" if row.get("width") == 1 else "auto")):
+                raise ValueError(f"{where} invalid unsupported record")
+
+        if name == "extra.jsonl":
+            if "id" in row:
+                raise ValueError(f"{where} extra driver does not emit fixture IDs")
+            if tier == "HashKeys":
+                case = by_case[row["fixture"], row["graph"], row["bits"], row["hash"]]
+                if "elements" in row and row["elements"] != case["elements"]:
+                    raise ValueError(f"{where} conflicting table size")
+                check_dispatch(row, case, where)
+                key = (tier, case["id"], row["isa"])
+                n = case["n"]
+            elif row["hash"] == row["graph"] == "CompactPilot" and row["bits"] == 8:
+                if supported:
+                    check_dispatch(row, {}, where)
+                n = sizes[row["fixture"]]
+                key = (tier, row["fixture"], row["isa"])
+            else:
+                raise ValueError(f"{where} unexpected extra driver identity")
+            if row["n"] != n:
+                raise ValueError(f"{where} does not match a canonical fixture size")
+            passes = (500_000 + n - 1) // n
+        else:
+            case = by_id[row["id"]]
+            identity = ("n", "fixture", "hash", "graph", "bits", "elements")
+            if any(row[k] != case[k] for k in identity if k in row):
+                raise ValueError(f"{where} measurement does not match fixture")
+            if supported:
+                check_dispatch(row, case, where)
+            if current and name == "aot.jsonl":
+                unit = AOT_UNITS[tier]
+                if (row.get("compile_unit") != unit or unit not in units
+                        or row["compile_unit_us"] != units[unit]["compile_unit_us"]):
+                    raise ValueError(f"{where} inconsistent AOT compilation unit")
+            if current and supported and tier.startswith(("RawDog_", "LLVM_MCJIT_")):
+                builds = row.get("compile_samples_us")
+                if (not isinstance(builds, list) or len(builds) != 4
+                        or any(type(t) not in (float, int) or not math.isfinite(t) or t < 0 for t in builds)
+                        or row.get("compile_cold_us") != builds[0]
+                        or row.get("compile_warm_us") != sorted(builds[1:])[1]):
+                    raise ValueError(f"{where} inconsistent JIT compilation samples")
+                # Both measurements reuse the same scalar compilation.
+                if tier in ("RawDog_Scalar_API", "RawDog_Emitted_Scalar_Batch"):
+                    if scalar_builds.setdefault(case["id"], builds) != builds:
+                        raise ValueError(f"{where} conflicting scalar JIT compilation samples")
+            key = (tier, case["id"], row.get("width", 1))
+            if tier == "RawDog_Scalar_API" and supported:
+                emitted.add(("RawDog_Emitted_Scalar_Batch", case["id"], 1))
+            n, passes = case["n"], 8
+        if key in seen:
+            raise ValueError(f"{where} duplicate measurement {key}")
+        seen.add(key)
+        if not supported:
+            continue
+        timings = row.get("samples_ns")
+        if (not isinstance(timings, list) or len(timings) != 9 or
+                any(type(t) is not int or t <= 0 for t in timings)):
+            raise ValueError(f"{where} expected 9 positive timing samples")
+        if type(row.get("queries")) is not int or row["queries"] != passes * n:
+            raise ValueError(f"{where} expected {passes * n} queries per sample")
+
+    if current:
+        # Unsupported JIT combinations still have a record. The emitted
+        # scalar batch only runs if scalar compilation succeeded.
+        tiers = {tier for tier, unit in AOT_UNITS.items() if unit in units}
+        required = {(tier, ident, 1) for tier in tiers for ident in by_id}
+        required.update(("CompactPilot_C_Prefetch", fixture, "Scalar") for fixture in sizes)
+        if not lookup_only:
+            required.update(emitted)
+            for ident in by_id:
+                required.add(("HashKeys", ident, "Scalar"))
+                for tier in ("C_Portable_Scalar", "C_Portable_BatchPrefetch", "RawDog_Scalar_API"):
+                    required.add((tier, ident, 1))
+                for width in (4, 8, 16):
+                    required.add(("RawDog_SIMD", ident, width))
+                    if llvm:
+                        required.add(("LLVM_MCJIT_Batch", ident, width))
+                if llvm:
+                    required.add(("LLVM_MCJIT_Scalar", ident, 1))
+            # Each enabled ISA runs on both fixture sets except pilot-only SVE2.
+            isas = {isa for t, _, isa in seen if t in ("HashKeys", "CompactPilot_RawDog")}
+            if "AVX-512" in isas:
+                isas.add("AVX2")  # HasAvx(TRUE) also requires AVX2.
+            for isa in isas - {"Scalar"}:
+                if isa != "SVE2":
+                    required.update(("HashKeys", f, "NEON" if isa == "NEON-staging" else isa) for f in by_id)
+                required.update(("CompactPilot_RawDog", f, "NEON-staging" if isa == "NEON" else isa) for f in sizes)
+        if seen != required:
+            raise ValueError(f"missing or unexpected measurements, e.g. {sorted(required ^ seen)[0]}")
+    return protocols
+
+
+def validate_cpu_results(raw_dir: Path, sub: dict, hw: dict, toolchain: dict, rows: list[dict]) -> None:
+    """Check the requested policy, observed endpoints and published results together."""
+    invocations = toolchain["benchmark_invocations"]
+    argv = invocations.get("runner_argv", [])
+    if not isinstance(argv, list) or any(not isinstance(arg, str) for arg in argv):
+        raise ValueError("runner_argv must be an array of strings")
+    if sub.get("schema_version") == 2 and (not argv or not argv[0].strip() or argv[0].startswith("-")):
+        raise ValueError("runner_argv must include the benchmark runner")
+    flags = argparse.ArgumentParser(add_help=False, exit_on_error=False, allow_abbrev=False)
+    flags.add_argument("--pin-cpu")
+    flags.add_argument("--aot-cpu", default="native")
+    flags.add_argument("--lookup-only", action="store_true")
+    flags.add_argument("--no-rust", action="store_true")
+    flags.add_argument("--windows-qos", choices=("high", "default"))
+    flags.add_argument("--windows-min-mhz", type=int)
+    args, _ = flags.parse_known_args(argv)
+    current = sub.get("schema_version") == 2
+    manifest = json.loads(MANIFEST.read_bytes())
+    units = toolchain["aot_compilations"]
+    rust = "Rust" in units
+    llvm = "online_llvm_stage_cmd" in invocations
+    if current:
+        if not sub.get("arch") or hw.get("arch") != sub["arch"]:
+            raise ValueError("inconsistent capture architecture")
+        if not sub.get("cpu_display") or sub["cpu_display"] != hw.get("cpu_model"):
+            raise ValueError("inconsistent CPU model")
+        pinned = sub["os"] in ("Linux", "WSL2") and sub["affinity"] != "default"
+        prefix = ["taskset", "-c", sub["affinity"]] if pinned else []
+        if invocations.get("cpu_pinning_prefix") != prefix:
+            raise ValueError("inconsistent CPU pinning prefix")
+        stages = {"aot_stage_cmd": 5, "extra_stage_cmd": 3}
+        if not args.lookup_only:
+            stages["online_rawdog_stage_cmd"] = 5
+        if llvm:
+            stages["online_llvm_stage_cmd"] = 5
+        for key, count in stages.items():
+            command = invocations.get(key)
+            if (not isinstance(command, list) or len(command) != len(prefix) + count
+                    or command[:len(prefix)] != prefix or not all(isinstance(a, str) and a for a in command)):
+                raise ValueError(f"inconsistent benchmark driver commands for {key}")
+        mode = "lookup" if args.lookup_only else "bench"
+        online = ["<fixtures>", "0", str(len(manifest) - 1)]
+        aot_args = [a.replace("\\", "/") for a in invocations["aot_stage_cmd"][-4:]]
+        if (aot_args != ["-B", "<harness>/aot/run.py", "<fixtures>", "<aot_build>"]
+                or invocations["extra_stage_cmd"][-2:] != [mode, "<fixtures>"]
+                or ("online_rawdog_stage_cmd" in invocations) == args.lookup_only
+                or (not args.lookup_only and invocations["online_rawdog_stage_cmd"][-4:] != online + ["raw"])
+                or (llvm and invocations["online_llvm_stage_cmd"][-4:] != online + ["llvm"])):
+            raise ValueError("inconsistent benchmark driver commands")
+        if ((rust and args.no_rust) or (llvm and args.lookup_only)
+                or sub.get("llvm_mcjit_enabled") is not llvm
+                or toolchain["compilers_and_tools"].get("llvm_mcjit_enabled") is not llvm):
+            raise ValueError("inconsistent optional benchmark configuration")
+        build = raw_dir / "aot-build.json"
+        if not build.is_file():
+            raise ValueError("missing raw/aot-build.json")
+        aot = json.loads(build.read_bytes())
+        if (not isinstance(aot, dict) or aot.get("units") != units
+                or aot.get("arch", "").lower() != sub["arch"] or aot.get("cpu") != args.aot_cpu
+                or aot.get("cases") != [f["id"] for f in manifest]
+                or set(units) - {"Rust"} != set(AOT_UNITS.values()) - {"Rust"}
+                or aot.get("manifest_sha256") != sub["manifest_sha256"]):
+            raise ValueError("inconsistent AOT build metadata")
+        for unit, metadata in units.items():
+            field = {"C": "c_compiler", "Rust": "rust_compiler"}.get(unit, "cxx_compiler")
+            compiler = metadata.get("compiler")
+            if (not isinstance(compiler, str) or not compiler.strip() or compiler.strip() == REDACTED
+                    or compiler != toolchain["compilers_and_tools"].get(field)
+                    or (unit in ("Native", "Rust") and compiler != sub.get(field))):
+                raise ValueError(f"inconsistent compiler identity for {unit}")
+            command = metadata.get("cmd")
+            if (not isinstance(command, list) or len(command) < 4 or command[-2] != "-o"
+                    or not all(isinstance(arg, str) and arg.strip() for arg in command)):
+                raise ValueError(f"missing compiler command for {unit}")
+            command = [arg.replace("\\", "/") for arg in command]
+            source = {"C": "<harness_aot>/lookup.c", "Rust": "<tmp>/inline.rs"}.get(
+                unit, "<harness_aot>/driver.cpp")
+            if (source not in command[1:-2] or not metadata.get("file")
+                    or command[-1] != f"<aot_build>/{metadata['file']}"
+                    or ("-DAOT_PORTABLE" in command) != (unit == "Portable")
+                    or ("-DAOT_SCALAR_STORE" in command) != (unit == "ScalarStore")):
+                raise ValueError(f"inconsistent compiler command for {unit}")
+            if unit == "Rust":
+                verbose = metadata.get("verbose")
+                if (not isinstance(verbose, str) or not verbose or verbose.splitlines()[0] != compiler
+                        or verbose != toolchain["compilers_and_tools"].get("rust_verbose")):
+                    raise ValueError("inconsistent verbose Rust compiler identity")
+    protocols = validate_raw_measurements(raw_dir, manifest, current, args.lookup_only, units, llvm, sub.get("arch"))
+    protocols.update(key for key in ("windows_cpu", "linux_cpu") if key in invocations)
+    os_name = sub.get("os")
+    # Older Windows runners ignored the Linux-only numeric --pin-cpu and
+    # recorded default affinity. Group syntax and applied Windows pins are new.
+    windows_pin = os_name == "Windows" and (
+        ":" in (args.pin_cpu or "") or sub.get("affinity", "default") != "default"
+        or invocations.get("affinity", "default") != "default"
+    )
+    if args.windows_qos or args.windows_min_mhz is not None or windows_pin:
+        protocols.add("windows_cpu")
+    if not protocols and not current:
+        # Legacy runs predate the summaries. Linux already accepted --pin-cpu.
+        return
+
+    expected = {"Linux": "linux_cpu", "WSL2": "linux_cpu", "Windows": "windows_cpu"}.get(os_name)
+    if expected is None and os_name != "macOS":
+        raise ValueError("unknown measurement platform")
+    if protocols != ({expected} if expected else set()) or hw.get("os") != os_name:
+        raise ValueError("CPU telemetry does not match the submission platform")
+    summary = invocations.get(expected)
+    if expected and not isinstance(summary, dict):
+        raise ValueError(f"missing or invalid {expected} summary")
+    affinity = sub["affinity"]
+    if os_name == "macOS" and (affinity != "default" or args.pin_cpu is not None):
+        raise ValueError("unsupported macOS affinity")
+    if affinity != invocations["affinity"] or any(r["affinity"] != affinity for r in rows):
+        raise ValueError("inconsistent CPU affinity labels")
+    actual = None
+    if expected == "windows_cpu":
+        if windows_affinity(args.pin_cpu) != affinity:
+            raise ValueError("Windows affinity differs from --pin-cpu")
+        actual = windows_summary(raw_dir, affinity, args.windows_qos or "high", args.windows_min_mhz)
+    elif expected == "linux_cpu":
+        if args.pin_cpu is not None and (not re.fullmatch(r"[0-9]+", args.pin_cpu)
+                                         or str(int(args.pin_cpu)) != affinity):
+            raise ValueError("Linux affinity differs from --pin-cpu")
+        actual = linux_summary(raw_dir, affinity)
+    if actual is not None and (actual != summary or actual["rows"] != len(rows)):
+        raise ValueError(f"{expected} summary or timing count differs from raw data")
+
+    # Use exactly the runner's fixture mapping, quantiles, rounding and CSV
+    # representation. A multiset permits reordered rows and retains duplicates.
+    from run_benchmark import RESULT_COLS, assemble_results
+
+    normalized = assemble_results(raw_dir, manifest, sub["cpu_display"], os_name, affinity)
+    observed = Counter(tuple(row[key] for key in RESULT_COLS) for row in rows)
+    derived = Counter(tuple("" if row[key] is None else str(row[key]) for key in RESULT_COLS)
+                      for row in normalized)
+    if observed != derived:
+        raise ValueError("results.csv benchmark identities, counts or timings differ from raw data")
+    if current and sub.get("measured_rows") != len(rows):
+        raise ValueError("measured_rows differs from results.csv")
+
+
+def validate_run_dir(run_dir: Path, manifest_sha: str, *, data_root: Path | None = None) -> list[str]:
     errors: list[str] = []
-    rel = run_dir.relative_to(ROOT / "data")
+    rel = run_dir.relative_to(data_root or ROOT / "data")
     if len(rel.parts) != 3:
         return [f"{run_dir}: expected data/<platform-slug>/<github-username>/<run-id>/"]
 
@@ -78,6 +459,8 @@ def validate_run_dir(run_dir: Path, manifest_sha: str) -> list[str]:
     except Exception as exc:
         return [f"{run_dir}: malformed JSON: {exc}"]
 
+    if not all(isinstance(item, dict) for item in (sub, hw, tc)):
+        return [f"{run_dir}: submission, hardware and toolchain must be JSON objects"]
     if sub.get("platform_slug") != slug:
         errors.append(f"{sub_path}: platform_slug {sub.get('platform_slug')!r} != directory {slug!r}")
     if sub.get("github_user") != gh_user:
@@ -85,21 +468,22 @@ def validate_run_dir(run_dir: Path, manifest_sha: str) -> list[str]:
     ph_sha = sub.get("perfecthash_commit", "")
     if not isinstance(ph_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", ph_sha):
         errors.append(f"{sub_path}: perfecthash_commit must be an exact 40-char lowercase git SHA (got {ph_sha!r})")
-    if sub.get("manifest_sha256") not in ({manifest_sha} | LEGACY_MANIFEST_SHAS):
+    legacy = LEGACY_MANIFEST_SHAS if sub.get("schema_version") == 1 else ()
+    if sub.get("manifest_sha256") not in (manifest_sha, *legacy):
         errors.append(f"{sub_path}: manifest_sha256 mismatch ({sub.get('manifest_sha256')} != {manifest_sha})")
     if hw.get("platform_slug") != slug:
         errors.append(f"{hw_path}: platform_slug {hw.get('platform_slug')!r} != directory {slug!r}")
 
     # Validate toolchain.json provenance & compilation flag capture
     ph_src_meta = tc.get("perfecthash_source", {})
-    if ph_src_meta.get("git_commit") != ph_sha:
+    if not isinstance(ph_src_meta, dict) or ph_src_meta.get("git_commit") != ph_sha:
         errors.append(f"{tc_path}: perfecthash_source.git_commit != submission.json perfecthash_commit")
     if not tc.get("compilers_and_tools") or not tc.get("cmake_configuration") or not tc.get("benchmark_invocations"):
         errors.append(f"{tc_path}: must record compilers_and_tools, cmake_configuration, and benchmark_invocations")
     if "aot_compilations" not in tc or not isinstance(tc["aot_compilations"], dict):
         errors.append(f"{tc_path}: missing aot_compilations dictionary")
 
-    with csv_path.open(newline="") as fp:
+    with csv_path.open(encoding="utf-8", newline="") as fp:
         reader = csv.DictReader(fp)
         cols = set(reader.fieldnames or [])
         missing = REQUIRED_RESULT_COLS - cols
@@ -107,6 +491,20 @@ def validate_run_dir(run_dir: Path, manifest_sha: str) -> list[str]:
             errors.append(f"{csv_path}: missing columns {sorted(missing)}")
             return errors
         rows = list(reader)
+
+    version = sub.get("schema_version")
+    toolchain_version = tc.get("schema_version")
+    if (type(version) is not int or type(toolchain_version) is not int or
+            version not in (1, 2) or toolchain_version != version):
+        errors.append(f"{run_dir}: unknown or mismatched submission and toolchain schema versions")
+    invocations = tc.get("benchmark_invocations")
+    if not isinstance(invocations, dict):
+        errors.append(f"{tc_path}: benchmark_invocations must be a JSON object")
+    else:
+        try:
+            validate_cpu_results(run_dir / "raw", sub, hw, tc, rows)
+        except (ValueError, KeyError, TypeError, ArithmeticError, AttributeError, argparse.ArgumentError) as exc:
+            errors.append(f"{run_dir}: {exc}")
 
     if len(rows) < 24:
         errors.append(f"{csv_path}: too few benchmark rows ({len(rows)}; expected >= 24)")
@@ -117,7 +515,13 @@ def validate_run_dir(run_dir: Path, manifest_sha: str) -> list[str]:
             gk = float(r["gkeys_per_s"])
             samples = int(r["samples"])
             queries = int(r["queries"])
-            if ns <= 0 or gk <= 0 or samples < 5 or queries <= 0:
+            other_times = ("q1_ns_per_key", "q3_ns_per_key", "min_ns_per_key",
+                           "compile_unit_us", "compile_cold_us", "compile_warm_us")
+            if any(not math.isfinite(float(r[k])) for k in other_times if r.get(k)):
+                errors.append(f"{csv_path}:{idx}: non-finite time")
+                break
+            if not (math.isfinite(ns) and math.isfinite(gk) and ns > 0 and gk > 0
+                    and samples >= 5 and queries > 0):
                 errors.append(f"{csv_path}:{idx}: non-positive timing or insufficient samples")
                 break
         except Exception as exc:
@@ -137,7 +541,7 @@ def main() -> None:
     parser.add_argument("--allow-empty", action="store_true", help="Succeed when data/ has zero submissions yet")
     args = parser.parse_args()
 
-    manifest_sha = hashlib.sha256((ROOT / "harness/manifest/manifest.json").read_bytes()).hexdigest()
+    manifest_sha = hashlib.sha256(MANIFEST.read_bytes()).hexdigest()
     runs = [p.resolve() for p in args.paths] if args.paths else discover_runs(ROOT / "data")
 
     if not runs:

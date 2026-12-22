@@ -163,7 +163,14 @@ def main() -> None:
     manifest_src = harness_dir / "manifest" / "manifest.json"
     cases_src = harness_dir / "manifest" / "cases.txt"
     manifest = json.loads(manifest_src.read_text())
-    lib_path = find_online_library(build)
+    targets = build / "benchmark-targets.txt"
+    if targets.is_file():
+        _, extra, lib, _ = targets.read_text(encoding="utf-8").splitlines()
+        lib_path = Path(lib)
+        extra_bin = Path(extra)
+    else:
+        lib_path = find_online_library(build)
+        extra_bin = None
 
     if len(sys.argv) > 4:
         idx = int(sys.argv[4])
@@ -197,7 +204,7 @@ def main() -> None:
     # Ensure CompactPilot fixtures (c00.pilot, c24.pilot, c36.pilot, p01m, p10m) exist
     pilot_needed = not all((out_dir / name).is_file() for name in ("c00.pilot", "c24.pilot", "c36.pilot", "p01m.pilot", "p10m.pilot"))
     if pilot_needed:
-        extra_bin = find_extra_binary(harness_dir, build)
+        extra_bin = extra_bin or find_extra_binary(harness_dir, build)
         print("Preparing 5 deterministic CompactPilot fixtures ...", file=sys.stderr, flush=True)
         env = dict(os.environ)
         lib_dir = str(lib_path.parent)
