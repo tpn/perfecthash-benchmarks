@@ -345,10 +345,14 @@ def validate_cpu_results(raw_dir: Path, sub: dict, hw: dict, toolchain: dict, ro
         for unit, metadata in units.items():
             field = {"C": "c_compiler", "Rust": "rust_compiler"}.get(unit, "cxx_compiler")
             compiler = metadata.get("compiler")
-            if (not isinstance(compiler, str) or not compiler.strip() or compiler == REDACTED
+            if (not isinstance(compiler, str) or not compiler.strip() or compiler.strip() == REDACTED
                     or compiler != toolchain["compilers_and_tools"].get(field)
                     or (unit in ("Native", "Rust") and compiler != sub.get(field))):
                 raise ValueError(f"inconsistent compiler identity for {unit}")
+            command = metadata.get("cmd")
+            if (not isinstance(command, list) or not command
+                    or not all(isinstance(arg, str) and arg.strip() for arg in command)):
+                raise ValueError(f"missing compiler command for {unit}")
     protocols = validate_raw_measurements(raw_dir, manifest, current, args.lookup_only, units, llvm, sub.get("arch"))
     protocols.update(key for key in ("windows_cpu", "linux_cpu") if key in invocations)
     os_name = sub.get("os")

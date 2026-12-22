@@ -4,7 +4,7 @@
 import csv
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import runpy
 import sys
 import tempfile
@@ -207,6 +207,16 @@ class CpuValidationTests(unittest.TestCase):
             self.assertEqual(sanitize_path_str(home + " extra/llvm", []), "<redacted-local-path>")
             self.assertEqual(sanitize_path_str(home + r"\ extra/llvm", []), "<redacted-local-path>")
 
+    def test_custom_home_and_sibling_profiles(self):
+        for home in (Path("/srv/accounts/example"), PureWindowsPath("D:" + r"\Users\example")):
+            with patch.object(Path, "home", return_value=home):
+                cc = home / "bin" / "clang"
+                self.assertEqual(sanitize_path_str(str(cc), []).replace("\\", "/"), "<profile>/bin/clang")
+                self.assertEqual(sanitize_path_str(cc.as_posix(), []), "<profile>/bin/clang")
+                self.assertEqual(sanitize_path_str(str(home), []), "<redacted-local-path>")
+                sibling = home / ".." / "another" / "bin"
+                self.assertEqual(sanitize_path_str("-I" + str(sibling), []), "<redacted-local-path>")
+
     def test_same_row_count_different_identity_or_timing(self):
         self.prepare()
         for field in ("id", "fixture", "tier", "width", "isa", "queries", "samples", "ns_per_key",
@@ -274,7 +284,7 @@ class CpuValidationTests(unittest.TestCase):
         self.toolchain["compilers_and_tools"].update(c_compiler="cc", cxx_compiler="c++")
         self.sub["cxx_compiler"] = "c++"
         self.toolchain["aot_compilations"] = {
-            unit: dict(compile_unit_us=20, compiler="cc" if unit == "C" else "c++")
+            unit: dict(compile_unit_us=20, cmd=["cc", "-O3"], compiler="cc" if unit == "C" else "c++")
             for unit in set(validator.AOT_UNITS.values()) - {"Rust"}
         }
         records = [dict(base, id=f["id"], tier=t, queries=8 * f["n"],
@@ -406,7 +416,7 @@ class CpuValidationTests(unittest.TestCase):
         self.inv["runner_argv"].append("--pin-cpu=2")
         self.assertIn("macOS affinity", self.errors())
         self.inv["runner_argv"].pop()
-        self.toolchain["aot_compilations"]["Rust"] = {"compiler": "rustc"}
+        self.toolchain["aot_compilations"]["Rust"] = {"compiler": "rustc", "cmd": ["rustc", "-O"]}
         self.toolchain["compilers_and_tools"]["rust_compiler"] = "rustc"
         self.assertIn("AOT build", self.errors())
         build = json.loads((self.raw / "aot-build.json").read_bytes())
@@ -427,7 +437,12 @@ class CpuValidationTests(unittest.TestCase):
         self.prepare_lookup("Linux")
         build_file = self.raw / "aot-build.json"
         build = json.loads(build_file.read_bytes())
-        for value in (None, 123, "", "  ", "<redacted-local-path>"):
+        unit_c = self.toolchain["aot_compilations"]["C"]
+        command = unit_c.pop("cmd")
+        build_file.write_text(json.dumps(dict(build, units=self.toolchain["aot_compilations"])))
+        self.assertIn("compiler command", self.errors())
+        unit_c["cmd"] = command
+        for value in (None, 123, "", "  ", "<redacted-local-path>", " <redacted-local-path> "):
             self.toolchain["aot_compilations"]["C"]["compiler"] = value
             self.toolchain["compilers_and_tools"]["c_compiler"] = value
             build_file.write_text(json.dumps(dict(build, units=self.toolchain["aot_compilations"])))

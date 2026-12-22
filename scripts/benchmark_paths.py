@@ -1,8 +1,7 @@
 # Copyright (c) 2026 Trent Nelson
 # SPDX-License-Identifier: Apache-2.0
 """Sanitize paths in runner arguments, compiler commands and version strings."""
-import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 
 PROFILE_ROOT = r"(?:[a-z]:)?[\\/]+(?:users|home)[\\/]+"
@@ -19,13 +18,20 @@ def sanitize_path_str(text: str, replacements: list[tuple[str, str]]) -> str:
             out = out.replace(src.replace("\\", "/"), dst)
     # Preserve flags when the compiler lives under the current account.
     # Require a separator so a longer profile name cannot partially match.
-    if _LOCAL.search(out):
-        home = str(Path.home())
-        if _LOCAL.search(home):
-            # On POSIX a backslash can escape a space in another name.
-            if os.name == "nt":
-                out = out.replace(home + "\\", "<profile>\\")
-            out = out.replace(home.replace("\\", "/") + "/", "<profile>/")
+    try:
+        home = Path.home()
+    except RuntimeError:
+        home = None
+    if home and home.anchor and home.name:
+        # On POSIX a backslash can escape a space in another name.
+        if isinstance(home, PureWindowsPath):
+            out = out.replace(str(home) + "\\", "<profile>\\")
+        out = out.replace(home.as_posix() + "/", "<profile>/")
+        if str(home) in out or home.as_posix() in out:
+            return REDACTED
+        # A relative path may leave the profile and name another user.
+        if "<profile>" in out and re.search(r"[\\/]\.\.(?:[\\/]|$)", out):
+            return REDACTED
     # An unrecognized path can be quoted, escaped or part of a path list.
     # Withhold this argument or free-form command instead of guessing where
     # the sensitive part ends.

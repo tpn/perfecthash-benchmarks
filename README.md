@@ -171,8 +171,10 @@ also require the CPU readings and summary. Version 1 remains readable.
 
 The runner replaces known project, build and home directories with placeholders.
 If a home or mount path remains, it records `<redacted-local-path>` for
-that argument or free-form command. Each measured compiler must still
-have a version string. Check the captured metadata before sharing a submission.
+that argument or free-form command. The runner records each measured
+compiler's command and the first line of its version output. Paths below
+your home directory can still contain private names. Check the captured
+metadata before sharing a submission.
 
 To replace an existing run, pass `--overwrite-run` even if you specify
 `--run-id`. The runner validates the new capture before replacing the old one.
