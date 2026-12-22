@@ -27,7 +27,7 @@ def sanitize_path_str(text: str, replacements: list[tuple[str, str]]) -> str:
         # backslash can escape a space in another account's name.
         prefix = re.escape(home.as_posix())
         if isinstance(home, PureWindowsPath):
-            prefix = "(?i)" + prefix.replace("/", r"[\\/]")
+            prefix = "(?i)" + prefix.replace("/", r"[\\/]+")
             separator = r"(?=[\\/])"
         else:
             separator = "(?=/)"

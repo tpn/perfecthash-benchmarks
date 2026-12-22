@@ -153,7 +153,9 @@ def main():
                       "libinline" + suffix)
             except (subprocess.CalledProcessError, OSError) as err:
                 print(f"Rust compiler failed: {err}", file=sys.stderr)
-                metadata["rust_skip"] = sanitize_arg(str(err), replacements)
+                # Exception text can contain a repr of the entire command,
+                # including escaped local paths. Keep details on stderr.
+                metadata["rust_skip"] = "compiler failed"
         else:
             metadata["rust_skip"] = "disabled" if args.no_rust else "rustc unavailable"
     meta.write_text(json.dumps(metadata, indent=2) + "\n")

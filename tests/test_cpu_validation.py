@@ -222,6 +222,8 @@ class CpuValidationTests(unittest.TestCase):
         with patch.object(Path, "home", return_value=windows):
             cmd = r"d:/profiles\EXAMPLE/bin/clang.exe -O3"
             self.assertEqual(sanitize_path_str(cmd, []), "<profile>/bin/clang.exe -O3")
+            escaped = repr([str(windows / "bin" / "rustc.exe"), "-O"])
+            self.assertNotIn("Example", sanitize_path_str(escaped, []))
             project = windows / "repo"
             arg = "-I" + str(project / ".." / ".." / "another" / "bin")
             self.assertEqual(sanitize_path_str(arg, [(str(project), "<repo>")]), "<redacted-local-path>")
