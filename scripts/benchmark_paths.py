@@ -23,15 +23,21 @@ def sanitize_path_str(text: str, replacements: list[tuple[str, str]]) -> str:
     except RuntimeError:
         home = None
     if home and home.anchor and home.name:
-        # On POSIX a backslash can escape a space in another name.
+        # Accept mixed separators and casing on Windows. On POSIX a
+        # backslash can escape a space in another account's name.
+        prefix = re.escape(home.as_posix())
         if isinstance(home, PureWindowsPath):
-            out = out.replace(str(home) + "\\", "<profile>\\")
-        out = out.replace(home.as_posix() + "/", "<profile>/")
-        if str(home) in out or home.as_posix() in out:
+            prefix = "(?i)" + prefix.replace("/", r"[\\/]")
+            separator = r"(?=[\\/])"
+        else:
+            separator = "(?=/)"
+        out = re.sub(prefix + separator, "<profile>", out)
+        if re.search(prefix, out):
             return REDACTED
-        # A relative path may leave the profile and name another user.
-        if "<profile>" in out and re.search(r"[\\/]\.\.(?:[\\/]|$)", out):
-            return REDACTED
+    # A relative path can leave the profile even after the project or
+    # build directory has been replaced with a placeholder.
+    if "<" in out and re.search(r"[\\/]\.\.(?:[\\/]|$)", out):
+        return REDACTED
     # An unrecognized path can be quoted, escaped or part of a path list.
     # Withhold this argument or free-form command instead of guessing where
     # the sensitive part ends.

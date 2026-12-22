@@ -4,7 +4,7 @@
 import csv
 import hashlib
 import json
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import runpy
 import sys
 import tempfile
@@ -200,7 +200,7 @@ class CpuValidationTests(unittest.TestCase):
 
     def test_profile_compiler_preserves_flags(self):
         home = "/" + "home/example"
-        with patch.object(Path, "home", return_value=Path(home)):
+        with patch.object(Path, "home", return_value=PurePosixPath(home)):
             cmd = home + "/llvm/bin/clang -O3 -mcpu=native -c file.c"
             self.assertEqual(sanitize_path_str(cmd, []), "<profile>/llvm/bin/clang -O3 -mcpu=native -c file.c")
             self.assertEqual(sanitize_path_str("clang 17.0 " + home + "/llvm", []), "clang 17.0 <profile>/llvm")
@@ -216,6 +216,15 @@ class CpuValidationTests(unittest.TestCase):
                 self.assertEqual(sanitize_path_str(str(home), []), "<redacted-local-path>")
                 sibling = home / ".." / "another" / "bin"
                 self.assertEqual(sanitize_path_str("-I" + str(sibling), []), "<redacted-local-path>")
+
+    def test_mixed_windows_paths_and_project_traversal(self):
+        windows = PureWindowsPath(r"D:\Profiles\Example")
+        with patch.object(Path, "home", return_value=windows):
+            cmd = r"d:/profiles\EXAMPLE/bin/clang.exe -O3"
+            self.assertEqual(sanitize_path_str(cmd, []), "<profile>/bin/clang.exe -O3")
+            project = windows / "repo"
+            arg = "-I" + str(project / ".." / ".." / "another" / "bin")
+            self.assertEqual(sanitize_path_str(arg, [(str(project), "<repo>")]), "<redacted-local-path>")
 
     def test_same_row_count_different_identity_or_timing(self):
         self.prepare()
@@ -284,7 +293,8 @@ class CpuValidationTests(unittest.TestCase):
         self.toolchain["compilers_and_tools"].update(c_compiler="cc", cxx_compiler="c++")
         self.sub["cxx_compiler"] = "c++"
         self.toolchain["aot_compilations"] = {
-            unit: dict(compile_unit_us=20, cmd=["cc", "-O3"], compiler="cc" if unit == "C" else "c++")
+            unit: dict(compile_unit_us=20, compiler="cc" if unit == "C" else "c++",
+                       cmd=["cc" if unit == "C" else "c++", "input", "-o", "output"])
             for unit in set(validator.AOT_UNITS.values()) - {"Rust"}
         }
         records = [dict(base, id=f["id"], tier=t, queries=8 * f["n"],
@@ -416,7 +426,7 @@ class CpuValidationTests(unittest.TestCase):
         self.inv["runner_argv"].append("--pin-cpu=2")
         self.assertIn("macOS affinity", self.errors())
         self.inv["runner_argv"].pop()
-        self.toolchain["aot_compilations"]["Rust"] = {"compiler": "rustc", "cmd": ["rustc", "-O"]}
+        self.toolchain["aot_compilations"]["Rust"] = {"compiler": "rustc", "cmd": ["rustc", "input.rs", "-o", "output"]}
         self.toolchain["compilers_and_tools"]["rust_compiler"] = "rustc"
         self.assertIn("AOT build", self.errors())
         build = json.loads((self.raw / "aot-build.json").read_bytes())
@@ -441,6 +451,10 @@ class CpuValidationTests(unittest.TestCase):
         command = unit_c.pop("cmd")
         build_file.write_text(json.dumps(dict(build, units=self.toolchain["aot_compilations"])))
         self.assertIn("compiler command", self.errors())
+        for incomplete in (["cc"], ["<redacted-local-path>"], ["cc", "input"]):
+            unit_c["cmd"] = incomplete
+            build_file.write_text(json.dumps(dict(build, units=self.toolchain["aot_compilations"])))
+            self.assertIn("compiler command", self.errors())
         unit_c["cmd"] = command
         for value in (None, 123, "", "  ", "<redacted-local-path>", " <redacted-local-path> "):
             self.toolchain["aot_compilations"]["C"]["compiler"] = value

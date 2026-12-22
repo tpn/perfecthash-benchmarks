@@ -350,7 +350,7 @@ def validate_cpu_results(raw_dir: Path, sub: dict, hw: dict, toolchain: dict, ro
                     or (unit in ("Native", "Rust") and compiler != sub.get(field))):
                 raise ValueError(f"inconsistent compiler identity for {unit}")
             command = metadata.get("cmd")
-            if (not isinstance(command, list) or not command
+            if (not isinstance(command, list) or len(command) < 4 or command[-2] != "-o"
                     or not all(isinstance(arg, str) and arg.strip() for arg in command)):
                 raise ValueError(f"missing compiler command for {unit}")
     protocols = validate_raw_measurements(raw_dir, manifest, current, args.lookup_only, units, llvm, sub.get("arch"))
