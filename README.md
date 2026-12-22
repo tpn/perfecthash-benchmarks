@@ -169,6 +169,11 @@ recomputes results from nine samples and checks query counts against each
 driver's repetition rules on every platform. Linux and Windows captures
 also require the CPU readings and summary. Version 1 remains readable.
 
+The runner replaces known project, build and home directories with placeholders.
+If a home or mount path remains, it records `<redacted-local-path>` for
+that argument or free-form command. Each measured compiler must still
+have a version string. Check the captured metadata before sharing a submission.
+
 To replace an existing run, pass `--overwrite-run` even if you specify
 `--run-id`. The runner validates the new capture before replacing the old one.
 If the clock check fails, inspect the raw samples in the reported staging

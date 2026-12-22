@@ -198,6 +198,14 @@ class CpuValidationTests(unittest.TestCase):
             self.assertTrue(errors)
             self.assertNotIn("xample", errors[0])
 
+    def test_profile_compiler_preserves_flags(self):
+        home = "/" + "home/example"
+        with patch.object(Path, "home", return_value=Path(home)):
+            cmd = home + "/llvm/bin/clang -O3 -mcpu=native -c file.c"
+            self.assertEqual(sanitize_path_str(cmd, []), "<profile>/llvm/bin/clang -O3 -mcpu=native -c file.c")
+            self.assertEqual(sanitize_path_str("clang 17.0 " + home + "/llvm", []), "clang 17.0 <profile>/llvm")
+            self.assertEqual(sanitize_path_str(home + " extra/llvm", []), "<redacted-local-path>")
+
     def test_same_row_count_different_identity_or_timing(self):
         self.prepare()
         for field in ("id", "fixture", "tier", "width", "isa", "queries", "samples", "ns_per_key",
@@ -263,6 +271,7 @@ class CpuValidationTests(unittest.TestCase):
         base = json.loads((self.raw / "aot.jsonl").read_text().splitlines()[0])
         tiers = validator.DRIVER_TIERS["aot.jsonl"] - {"AOT_Rust_Inline"}
         self.toolchain["compilers_and_tools"].update(c_compiler="cc", cxx_compiler="c++")
+        self.sub["cxx_compiler"] = "c++"
         self.toolchain["aot_compilations"] = {
             unit: dict(compile_unit_us=20, compiler="cc" if unit == "C" else "c++")
             for unit in set(validator.AOT_UNITS.values()) - {"Rust"}
@@ -302,6 +311,9 @@ class CpuValidationTests(unittest.TestCase):
         self.toolchain["compilers_and_tools"]["cxx_compiler"] = "Different"
         self.assertIn("compiler identity", self.errors())
         self.toolchain["compilers_and_tools"]["cxx_compiler"] = "c++"
+        self.sub["cxx_compiler"] = "other"
+        self.assertIn("compiler identity", self.errors())
+        self.sub["cxx_compiler"] = "c++"
         self.sub["manifest_sha256"] = next(iter(validator.LEGACY_MANIFEST_SHAS))
         self.assertIn("manifest_sha256 mismatch", self.errors())
         self.sub["manifest_sha256"] = self.digest
@@ -399,6 +411,8 @@ class CpuValidationTests(unittest.TestCase):
         build = json.loads((self.raw / "aot-build.json").read_bytes())
         build["units"] = self.toolchain["aot_compilations"]
         (self.raw / "aot-build.json").write_text(json.dumps(build))
+        self.assertIn("compiler identity", self.errors())
+        self.sub["rust_compiler"] = "rustc"
         self.assertIn("AOT_Rust", self.errors())
         self.inv["runner_argv"].append("--no-rust")
         self.assertIn("optional", self.errors())
@@ -412,6 +426,13 @@ class CpuValidationTests(unittest.TestCase):
         self.prepare_lookup("Linux")
         build_file = self.raw / "aot-build.json"
         build = json.loads(build_file.read_bytes())
+        for value in (None, 123, "", "  ", "<redacted-local-path>"):
+            self.toolchain["aot_compilations"]["C"]["compiler"] = value
+            self.toolchain["compilers_and_tools"]["c_compiler"] = value
+            build_file.write_text(json.dumps(dict(build, units=self.toolchain["aot_compilations"])))
+            self.assertIn("compiler identity", self.errors())
+        self.toolchain["aot_compilations"]["C"]["compiler"] = "cc"
+        self.toolchain["compilers_and_tools"]["c_compiler"] = "cc"
         for unit, compiler in (("Native", None), ("Portable", "other"), ("ScalarStore", 123)):
             metadata = self.toolchain["aot_compilations"][unit]
             metadata["compiler"] = compiler

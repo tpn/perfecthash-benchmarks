@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 import sys
 
-from benchmark_paths import MOUNT_ROOT, PROFILE_ROOT
+from benchmark_paths import MOUNT_ROOT, PROFILE_ROOT, REDACTED
 from linux_cpu import linux_summary
 from raw_measurements import raw_measurements
 from windows_cpu import windows_affinity, windows_summary
@@ -345,8 +345,9 @@ def validate_cpu_results(raw_dir: Path, sub: dict, hw: dict, toolchain: dict, ro
         for unit, metadata in units.items():
             field = {"C": "c_compiler", "Rust": "rust_compiler"}.get(unit, "cxx_compiler")
             compiler = metadata.get("compiler")
-            if (not isinstance(compiler, str) or not compiler.strip()
-                    or compiler != toolchain["compilers_and_tools"].get(field)):
+            if (not isinstance(compiler, str) or not compiler.strip() or compiler == REDACTED
+                    or compiler != toolchain["compilers_and_tools"].get(field)
+                    or (unit in ("Native", "Rust") and compiler != sub.get(field))):
                 raise ValueError(f"inconsistent compiler identity for {unit}")
     protocols = validate_raw_measurements(raw_dir, manifest, current, args.lookup_only, units, llvm, sub.get("arch"))
     protocols.update(key for key in ("windows_cpu", "linux_cpu") if key in invocations)
