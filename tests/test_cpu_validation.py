@@ -31,6 +31,23 @@ class CpuValidationTests(unittest.TestCase):
         root_patch.start()
         self.addCleanup(root_patch.stop)
 
+    def test_fixed_manifest_matches_replay_and_preserves_archive(self):
+        folder = validator.MANIFEST.parent
+        historical = json.loads((folder / "historical-identities.json").read_bytes())
+        self.assertEqual(len(historical), 48)
+        self.assertEqual(len(self.cases), 40)
+        self.assertEqual(len({case["id"] for case in self.cases}), 40)
+        expected = []
+        for case in self.cases:
+            fields = [case[k] for k in ("id", "n", "h", "bits", "flags", "elements", "seed_count")]
+            expected.append(" ".join(map(str, fields + case["seeds"])))
+        self.assertEqual((folder / "cases.txt").read_text().splitlines(), expected)
+        active = [c for c in self.cases if c["graph"] == "BipartiteFastRange" and c["fixture"] == "HologramWorld-31016"]
+        self.assertEqual(len(active), 4)
+        self.assertEqual({c["elements"] for c in active}, {65152})
+        self.assertEqual({c["hash"] for c in active}, {"XorShiftMultiplyRX", "MultiplyXorShiftMultiplyRX"})
+        self.assertEqual(sum(c["elements"] == 159296 for c in historical), 12)
+
     def prepare(self, os_name="Windows", legacy=False):
         (self.raw / "extra.jsonl").unlink(missing_ok=True)
         windows = os_name == "Windows"
@@ -404,7 +421,7 @@ class CpuValidationTests(unittest.TestCase):
         self.prepare_lookup("Linux")
         self.inv["runner_argv"].remove("--lookup-only")
         self.assertIn("driver commands", self.errors())
-        self.inv["online_rawdog_stage_cmd"] = ["taskset", "-c", "2", "online", "<fixtures>", "0", "47", "raw"]
+        self.inv["online_rawdog_stage_cmd"] = ["taskset", "-c", "2", "online", "<fixtures>", "0", str(len(self.cases) - 1), "raw"]
         self.inv["extra_stage_cmd"][-2] = "bench"
         self.assertIn("C_Portable", self.errors())
         online = json.loads((self.raw / "aot.jsonl").read_text().splitlines()[0])
@@ -513,8 +530,8 @@ class CpuValidationTests(unittest.TestCase):
         self.assertIn("runner_argv", self.errors())
         self.inv["runner_argv"] = ["run.py"]
         self.sub["llvm_mcjit_enabled"] = self.toolchain["compilers_and_tools"]["llvm_mcjit_enabled"] = True
-        self.inv["online_llvm_stage_cmd"] = ["online", "<fixtures>", "0", "47", "llvm"]
-        self.inv["online_rawdog_stage_cmd"] = ["online", "<fixtures>", "0", "47", "raw"]
+        self.inv["online_llvm_stage_cmd"] = ["online", "<fixtures>", "0", str(len(self.cases) - 1), "llvm"]
+        self.inv["online_rawdog_stage_cmd"] = ["online", "<fixtures>", "0", str(len(self.cases) - 1), "raw"]
         self.inv["extra_stage_cmd"][-2] = "bench"
         records = []
         for f in self.cases:
@@ -542,7 +559,7 @@ class CpuValidationTests(unittest.TestCase):
         original = extra.read_text()
         self.inv["online_llvm_stage_cmd"][-2] = "0"
         self.assertIn("driver commands", self.errors())
-        self.inv["online_llvm_stage_cmd"][-2] = "47"
+        self.inv["online_llvm_stage_cmd"][-2] = str(len(self.cases) - 1)
         pilot = json.loads(original.splitlines()[0])
         extra.write_text(json.dumps(dict(pilot, compile_warm_us=25, compile_cold_us=10)))
         self.assertIn("compilation fields", self.errors())

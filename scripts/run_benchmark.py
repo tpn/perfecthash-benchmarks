@@ -526,12 +526,12 @@ def main() -> None:
         for key in ("PATH", "LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
             env[key] = str(llvm_library.parent) + os.pathsep + env[key]
     if not args.lookup_only:
-        raw_online_cmd = [*pin_prefix, str(online_bin), str(fixtures_dir), "0", "47", "raw"]
+        raw_online_cmd = [*pin_prefix, str(online_bin), str(fixtures_dir), "0", str(len(manifest) - 1), "raw"]
         invocations["online_rawdog_stage_cmd"] = [sanitize_path_str(a, replacements) for a in raw_online_cmd]
         print("Running Online C Portable + RawDog SIMD JIT benchmarks ...", file=sys.stderr, flush=True)
         online_lines = subprocess.check_output(raw_online_cmd, text=True, env=env)
         if has_llvm_lib:
-            llvm_online_cmd = [*pin_prefix, str(online_bin), str(fixtures_dir), "0", "47", "llvm"]
+            llvm_online_cmd = [*pin_prefix, str(online_bin), str(fixtures_dir), "0", str(len(manifest) - 1), "llvm"]
             invocations["online_llvm_stage_cmd"] = [sanitize_path_str(a, replacements) for a in llvm_online_cmd]
             print("Running Online LLVM MCJIT benchmarks ...", file=sys.stderr, flush=True)
             # Missing libraries skip this tier. The driver emits "unsupported"
@@ -575,10 +575,10 @@ def main() -> None:
             "deterministic_rng_seed": "0x2021050819811025",
             "max_concurrency": 1,
             "create_flags_tested": {
-                "0x04": "ClassicPow2 16-bit (PH_ONLINE_JIT_CREATE_FLAG_NO_FILE_IO)",
-                "0x0C": "ClassicPow2 32-bit (NO_FILE_IO | 32BIT_ASSIGNED)",
-                "0x24": "BipartiteFastRange 16-bit (NO_FILE_IO | FASTRANGE/BIPARTITE)",
-                "0x2C": "BipartiteFastRange 32-bit (NO_FILE_IO | 32BIT_ASSIGNED | FASTRANGE/BIPARTITE)",
+                "0x04": "ClassicPow2 16-bit (PH_ONLINE_JIT_CREATE_FLAG_KEYS_ARE_SORTED)",
+                "0x0C": "ClassicPow2 32-bit (KEYS_ARE_SORTED | NO_ASSIGNED16)",
+                "0x24": "BipartiteFastRange 16-bit (KEYS_ARE_SORTED | FASTRANGE/BIPARTITE)",
+                "0x2C": "BipartiteFastRange 32-bit (KEYS_ARE_SORTED | NO_ASSIGNED16 | FASTRANGE/BIPARTITE)",
             },
             "compile_flags": "PH_ONLINE_JIT_COMPILE_FLAG_STRICT_VECTOR_WIDTH",
             "vector_widths_tested": [1, 4, 8, 16],

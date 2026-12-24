@@ -23,6 +23,7 @@ SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 GH_USER_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
 RUN_ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9_]+)*$")
 
+PRE_ABI3_SHA = "3f1f749b959538c39dbe1c580849f0e8a4fcb695e0a10f430677879331c32840"
 LEGACY_MANIFEST_SHAS = {
     "1bcdaa36333f18030066b1d42563ec35312bfe5fc09238e5c34c66160b34f80f",
 }
@@ -298,7 +299,12 @@ def validate_cpu_results(raw_dir: Path, sub: dict, hw: dict, toolchain: dict, ro
     flags.add_argument("--windows-min-mhz", type=int)
     args, _ = flags.parse_known_args(argv)
     current = sub.get("schema_version") == 2
-    manifest = json.loads(MANIFEST.read_bytes())
+    # Older captures include eight more cases and a different FastRange
+    # geometry. Use their original identities only for validating raw rows.
+    if sub.get("manifest_sha256") in (PRE_ABI3_SHA, *LEGACY_MANIFEST_SHAS):
+        manifest = json.loads(MANIFEST.with_name("historical-identities.json").read_bytes())
+    else:
+        manifest = json.loads(MANIFEST.read_bytes())
     units = toolchain["aot_compilations"]
     rust = "Rust" in units
     llvm = "online_llvm_stage_cmd" in invocations
@@ -469,7 +475,7 @@ def validate_run_dir(run_dir: Path, manifest_sha: str, *, data_root: Path | None
     if not isinstance(ph_sha, str) or not re.fullmatch(r"[0-9a-f]{40}", ph_sha):
         errors.append(f"{sub_path}: perfecthash_commit must be an exact 40-char lowercase git SHA (got {ph_sha!r})")
     legacy = LEGACY_MANIFEST_SHAS if sub.get("schema_version") == 1 else ()
-    if sub.get("manifest_sha256") not in (manifest_sha, *legacy):
+    if sub.get("manifest_sha256") not in (manifest_sha, PRE_ABI3_SHA, *legacy):
         errors.append(f"{sub_path}: manifest_sha256 mismatch ({sub.get('manifest_sha256')} != {manifest_sha})")
     if hw.get("platform_slug") != slug:
         errors.append(f"{hw_path}: platform_slug {hw.get('platform_slug')!r} != directory {slug!r}")

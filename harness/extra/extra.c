@@ -102,7 +102,7 @@ Now(
 }
 
 //
-// The lookup assignment size can remain 16 bits even when a resized graph
+// The lookup assignment size can remain 16 bits even when a graph
 // needs 32-bit vertex IDs. Match the solver's pair storage independently.
 //
 
@@ -345,7 +345,10 @@ RunHash(
     Fast = !strcmp(F->Layout, "BipartiteFastRange");
     Table.State.UsingFastRange = Fast;
     Table.State.UsingBipartite = Fast;
-    Table.HashModulus = Fast ? F->HashMask : 0;
+    Table.Bank1Elements = Fast ? F->HashMask : F->Elements;
+    Graph.Bank1Vertices = Table.Bank1Elements;
+    Graph.VertexMask = Table.HashMask;
+    Graph.NumberOfVertices = F->Elements;
     Graph.Flags.UsingAssigned16 = (VertexBits(F) == 16);
     Graph.NumberOfSeeds = HashRoutineNumberOfSeeds[F->HashId];
     memcpy(&Graph.FirstSeed, F->Seeds, sizeof(F->Seeds));

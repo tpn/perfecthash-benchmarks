@@ -1,5 +1,5 @@
 {
   "repo_url": "https://github.com/tpn/perfecthash.git",
-  "default_ref": "ca03b8ccd5edf35497c3cecf240fe3545202e1de",
+  "default_ref": "32b2ef8761bc1536d09c488ac8d993222dfb011e",
   "notes": "Bump default_ref as new PerfectHash commits/releases land, or pass `--perfecthash-ref main --refresh-perfecthash` to log new longitudinal runs against bleeding-edge upstream."
 }

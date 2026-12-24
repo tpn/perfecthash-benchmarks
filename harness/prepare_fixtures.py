@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Trent Nelson
 # SPDX-License-Identifier: Apache-2.0
-"""Deterministically generate and SHA-256 verify all 48 CHM + 5 CompactPilot fixtures."""
+"""Deterministically generate and SHA-256 verify all 40 CHM + 5 CompactPilot fixtures."""
 import ctypes as C
 import hashlib
 import json
@@ -31,12 +31,6 @@ HASHES = [
 class Info(C.Structure):
     _fields_ = [(k, U) for k in "key orig size h mask hm im s1 s2 s3 s4 s5".split()] + [
         (k, Q) for k in ("n", "elements", "down")
-    ]
-
-
-class Metrics(C.Structure):
-    _fields_ = [(k, U) for k in "size algo h mask size2 flags".split()] + [
-        (k, Q) for k in "n elements bytes attempts failed solutions resizes prev".split()
     ]
 
 
@@ -89,15 +83,19 @@ def check(rc: int) -> None:
         raise RuntimeError(f"PerfectHashOnline call failed: 0x{rc & 0xFFFFFFFF:08x}")
 
 
-def solve_one(i: int, lib_path: Path, out_dir: Path, ph_repo: Path, expected_entry: dict) -> None:
+def solve_one(lib_path: Path, out_dir: Path, ph_repo: Path, expected_entry: dict) -> None:
     lib = C.CDLL(str(lib_path))
-    t = i // 12
-    h = i % 6
-    fast = (i // 6) % 2
-    cid = f"c{i:02d}"
-    bits = [16, 32, 16, 32][t]
-    n = 100000 if t == 3 else 31016
-    raw = (ph_repo / "keys/HologramWorld-31016.keys").read_bytes() if t < 2 else uniform(n)
+    if lib.PhOnlineJitGetHashAbiVersion() != 3:
+        raise RuntimeError("requires PerfectHash JIT ABI 3")
+    h = expected_entry["h"]
+    fast = expected_entry["graph"] == "BipartiteFastRange"
+    cid = expected_entry["id"]
+    bits = expected_entry["bits"]
+    n = expected_entry["n"]
+    if expected_entry["fixture"] == "HologramWorld-31016":
+        raw = (ph_repo / "keys/HologramWorld-31016.keys").read_bytes()
+    else:
+        raw = uniform(n)
     keys = (U * n).from_buffer_copy(raw)
     assert len(raw) == 4 * n
 
@@ -118,13 +116,13 @@ def solve_one(i: int, lib_path: Path, out_dir: Path, ph_repo: Path, expected_ent
         if not (pins[2] & 0xFF00):
             pins[2] |= 0x2000
     seed_count = expected_entry["seed_count"]
-    resizes = expected_entry["resizes"]
-    check(lib.PhOnlineJitSetCreateSeeds(ctx, resizes, (U * 5)(*pins), seed_count))
+    check(lib.PhOnlineJitSetMaxSolveAttempts(ctx, 1))
+    check(lib.PhOnlineJitSetCreateSeeds(ctx, (U * 5)(*pins), seed_count))
     check(lib.PhOnlineJitCreateTable32Ex(ctx, h, keys, Q(n), flags, ref(tab)))
 
     d = Info()
     check(lib.PhOnlineJitGetTableInfo(tab, ref(d)))
-    assert d.n == n and d.size * 8 == bits and d.h == h
+    assert d.n == n and d.size * 8 == bits and d.h == h and d.elements == expected_entry["elements"]
 
     result = (U * n)()
     check(lib.PhOnlineJitIndex32Batch(tab, keys, C.c_size_t(n), result))
@@ -174,7 +172,7 @@ def main() -> None:
 
     if len(sys.argv) > 4:
         idx = int(sys.argv[4])
-        solve_one(idx, lib_path, out_dir, ph_repo, manifest[idx])
+        solve_one(lib_path, out_dir, ph_repo, manifest[idx])
         return
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -199,7 +197,7 @@ def main() -> None:
             subprocess.run([sys.executable, "-B", __file__, str(ph_repo), str(build), str(out_dir), str(idx)],
                            check=True, timeout=30)
     else:
-        print(f"All 48 CHM fixtures in {out_dir} already verified against SHA-256 manifest.", file=sys.stderr, flush=True)
+        print(f"All 40 CHM fixtures in {out_dir} already verified against SHA-256 manifest.", file=sys.stderr, flush=True)
 
     # Ensure CompactPilot fixtures (c00.pilot, c24.pilot, c36.pilot, p01m, p10m) exist
     pilot_needed = not all((out_dir / name).is_file() for name in ("c00.pilot", "c24.pilot", "c36.pilot", "p01m.pilot", "p10m.pilot"))

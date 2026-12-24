@@ -47,9 +47,9 @@ template<class F> uint64_t timed(F f){
     return ns;
 }
 struct Case {
-    string id; Word n,h,bits,flags,elements,resizes,count,seeds[5];
+    string id; Word n,h,bits,flags,elements,count,seeds[5];
     bool read(istream &in) {
-        if(!(in>>id>>n>>h>>bits>>flags>>elements>>resizes>>count))return false;
+        if(!(in>>id>>n>>h>>bits>>flags>>elements>>count))return false;
         for(auto &s:seeds) demand(bool(in>>s),"malformed seeds");
         return true;
     }
@@ -71,7 +71,8 @@ struct Case {
             if(!(pins[2]&255))pins[2]|=0x20;
             if(!(pins[2]&0xff00))pins[2]|=0x2000;
         }
-        check(PhOnlineJitSetCreateSeeds(ctx,resizes,pins,count),"seeds");
+        check(PhOnlineJitSetMaxSolveAttempts(ctx,1),"limit");
+        check(PhOnlineJitSetCreateSeeds(ctx,pins,count),"seeds");
         auto create=[&](){
             Table *t=nullptr;
             check(PhOnlineJitCreateTable32Ex(ctx,(PH_ONLINE_JIT_HASH_FUNCTION)h,
@@ -89,7 +90,7 @@ struct Case {
                    bool(d.Flags & PH_ONLINE_JIT_CREATE_FLAG_BIPARTITE)==fast &&
                    i.Seed1==seeds[0] && i.Seed2==seeds[1] && i.Seed3==seeds[2] &&
                    i.Seed4==seeds[3] && i.Seed5==seeds[4] &&
-                   m.NumberOfAttempts==1 && m.NumberOfTableResizeEvents==resizes,
+                   m.NumberOfAttempts==1,
                    id+" literal replay mismatch, attempts="+to_string(m.NumberOfAttempts));
             void *p=nullptr; size_t sz=0,ne=0; Word elem=0;
             check(PhOnlineJitGetCudaTableData(t,&p,&sz,&elem,&ne),"table bytes");
@@ -214,13 +215,14 @@ struct Case {
     }
 };
 int main(int argc,char **argv)try{
+    demand(PhOnlineJitGetHashAbiVersion()==3,"requires PerfectHash JIT ABI 3");
     demand(argc>1,"online fixtures [first last [raw|llvm]]");
 #ifdef _WIN32
     ConfigureWindowsCpu();
 #endif
     string dir=string(argv[1])+"/";
     ifstream in(dir+"cases.txt");
-    int first=argc>2?stoi(argv[2]):0, last=argc>3?stoi(argv[3]):47;
+    int first=argc>2?stoi(argv[2]):0, last=argc>3?stoi(argv[3]):39;
     string mode=argc>4?argv[4]:"all";
     cout<<setprecision(12);
     Case c{};
@@ -229,7 +231,7 @@ int main(int argc,char **argv)try{
         if(i>=first&&i<=last)c.run(dir,mode);
         ++i;
     }
-    demand(i==48,"incomplete manifest");
+    demand(i==40,"incomplete manifest");
     return 0;
 }catch(const exception& e){
     cerr<<"online error "<<e.what()<<endl;return 1;
