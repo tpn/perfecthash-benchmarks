@@ -33,7 +33,10 @@ class CpuValidationTests(unittest.TestCase):
 
     def test_fixed_manifest_matches_replay_and_preserves_archive(self):
         folder = validator.MANIFEST.parent
-        historical = json.loads((folder / "historical-identities.json").read_bytes())
+        raw = (folder / "historical-identities.json").read_bytes().replace(b"\r\n", b"\n")
+        self.assertEqual(hashlib.sha256(raw).hexdigest(),
+                         "4fbc3f7ba0f4f38bbce1b4f6dfeb5aa11cc2e65b3a094fc077acdd35a949be7b")
+        historical = json.loads(raw)
         self.assertEqual(len(historical), 48)
         self.assertEqual(len(self.cases), 40)
         self.assertEqual(len({case["id"] for case in self.cases}), 40)
@@ -348,6 +351,29 @@ class CpuValidationTests(unittest.TestCase):
         build = dict(manifest_sha256=self.digest, units=self.toolchain["aot_compilations"],
                      cpu="native", arch="x86_64", cases=[f["id"] for f in self.cases])
         (self.raw / "aot-build.json").write_text(json.dumps(build))
+
+    def test_abi3_rejects_mixed_geometry(self):
+        self.prepare_lookup("Linux")
+        self.assertEqual(self.errors(), "")
+        self.sub["manifest_sha256"] = validator.PRE_ABI3_SHA
+        self.assertIn("manifest_sha256 mismatch", self.errors())
+        self.sub["perfecthash_commit"] = validator.PRE_ABI3_COMMIT
+        self.toolchain["perfecthash_source"]["git_commit"] = validator.PRE_ABI3_COMMIT
+        self.assertIn("case identity", self.errors())
+
+    def test_previous_manifest_uses_previous_geometry(self):
+        self.cases = json.loads(validator.MANIFEST.with_name("historical-identities.json").read_bytes())
+        self.prepare_lookup("Linux")
+        self.sub["perfecthash_commit"] = validator.PRE_ABI3_COMMIT
+        self.toolchain["perfecthash_source"]["git_commit"] = validator.PRE_ABI3_COMMIT
+        self.sub["manifest_sha256"] = validator.PRE_ABI3_SHA
+        path = self.raw / "aot-build.json"
+        build = json.loads(path.read_bytes())
+        build["manifest_sha256"] = validator.PRE_ABI3_SHA
+        path.write_text(json.dumps(build))
+        self.assertEqual(self.errors(), "")
+        self.sub["manifest_sha256"] = self.digest
+        self.assertIn("case identity", self.errors())
 
     def test_current_schema_requires_raw_evidence(self):
         self.prepare_lookup("Linux")

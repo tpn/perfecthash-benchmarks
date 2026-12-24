@@ -192,12 +192,12 @@ def main() -> None:
             break
 
     if not all_valid:
-        print(f"Generating and verifying 48 deterministic CHM fixtures into {out_dir} ...", file=sys.stderr, flush=True)
+        print(f"Generating and verifying {len(manifest)} deterministic CHM fixtures into {out_dir} ...", file=sys.stderr, flush=True)
         for idx, entry in enumerate(manifest):
             subprocess.run([sys.executable, "-B", __file__, str(ph_repo), str(build), str(out_dir), str(idx)],
                            check=True, timeout=30)
     else:
-        print(f"All 40 CHM fixtures in {out_dir} already verified against SHA-256 manifest.", file=sys.stderr, flush=True)
+        print(f"All {len(manifest)} CHM fixtures in {out_dir} already verified against SHA-256 manifest.", file=sys.stderr, flush=True)
 
     # Ensure CompactPilot fixtures (c00.pilot, c24.pilot, c36.pilot, p01m, p10m) exist
     pilot_needed = not all((out_dir / name).is_file() for name in ("c00.pilot", "c24.pilot", "c36.pilot", "p01m.pilot", "p10m.pilot"))

@@ -156,7 +156,7 @@ The legends give recorded crossover pass counts to match <strong>direct addressi
 <div class="cell border-box-sizing text_cell rendered" id="cell-id=1ec38fa9"><div class="inner_cell">
 <div class="text_cell_render border-box-sizing rendered_html">
 <h2 id="Explorer-2-·-Chm02-from-peeling-to-placement">Explorer 2 · Chm02 from peeling to placement<a class="anchor-link" href="#Explorer-2-%C2%B7-Chm02-from-peeling-to-placement">¶</a></h2><p><strong>How much time goes into searching for a graph?</strong> Compare XM (XorShiftMultiplyRX) with MXM (MultiplyXorShiftMultiplyRX) on the same 10 million uniform keys and the same 20 Philox starts on RTX 5080. Each start used a fixed 21 million vertices and a cap of 4,096 attempts. All 40 searches verified. The hashes can win on different attempts. The 32-bit assignment takes 84 MB, or 67.2 bits per key.</p>
-<p>Choose a hash. Each bar measures a fresh process's internal solver clock, including rejected attempts. Hover for the attempt count. The line shows the median of nine warmed replays of that winner after three warmups. It covers AddKeys, peel and assign, excluding reset, upload and verification. The table separates the three phases, requested device allocation and measured DRAM traffic. Traffic sums the three profiled kernels in separate replays of starts 0–2. The historical sparse graph in the paper compares earlier kernel revisions and is excluded here.</p>
+<p>Choose a hash. Each bar measures a fresh process's internal solver clock, including rejected attempts. Hover for the attempt count. The line shows the median of nine warmed replays of that winner after three warmups. It covers AddKeys, peel and assign, excluding reset, upload and verification. The table separates the three phases, requested device allocation and measured DRAM traffic. Each row reports a separate median. The median sum comes from per-replay totals and can differ from the sum of phase medians. Traffic sums the three profiled kernels in separate replays of starts 0–2. The historical sparse graph in the paper compares earlier kernel revisions and is excluded here.</p>
 </div>
 </div>
 </div>
@@ -182,50 +182,50 @@ The legends give recorded crossover pass counts to match <strong>direct addressi
 <thead>
 <tr style="text-align: right;">
 <th>hash</th>
-<th>MultiplyXorShiftMultiplyRX</th>
-<th>XorShiftMultiplyRX</th>
+<th>MXM</th>
+<th>XM</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<th>attempts</th>
-<td>2.000000e+00</td>
-<td>5.000000e+00</td>
+<th>CLI solve (ms)</th>
+<td>34.736</td>
+<td>51.870</td>
 </tr>
 <tr>
-<th>solve_us</th>
-<td>3.473600e+04</td>
-<td>5.186950e+04</td>
+<th>AddKeys (ms)</th>
+<td>0.478</td>
+<td>0.478</td>
 </tr>
 <tr>
-<th>add_us</th>
-<td>4.777760e+02</td>
-<td>4.775040e+02</td>
+<th>Peel (ms)</th>
+<td>5.111</td>
+<td>5.128</td>
 </tr>
 <tr>
-<th>peel_us</th>
-<td>5.110816e+03</td>
-<td>5.128480e+03</td>
+<th>Assign (ms)</th>
+<td>3.342</td>
+<td>3.336</td>
 </tr>
 <tr>
-<th>assign_us</th>
-<td>3.341840e+03</td>
-<td>3.336208e+03</td>
+<th>Warm total (ms)</th>
+<td>8.929</td>
+<td>8.944</td>
 </tr>
 <tr>
-<th>total_us</th>
-<td>8.929360e+03</td>
-<td>8.943808e+03</td>
+<th>Attempts</th>
+<td>2</td>
+<td>5</td>
 </tr>
 <tr>
-<th>allocated_bytes</th>
-<td>6.600019e+08</td>
-<td>6.600019e+08</td>
+<th>Device buffers (MB)</th>
+<td>660.002</td>
+<td>660.002</td>
 </tr>
 <tr>
-<th>DRAM_bytes</th>
-<td>2.154587e+09</td>
-<td>2.154897e+09</td>
+<th>DRAM traffic (GB)</th>
+<td>2.155</td>
+<td>2.155</td>
 </tr>
 </tbody>
 </table>

@@ -216,7 +216,7 @@ struct Case {
 };
 int main(int argc,char **argv)try{
     demand(PhOnlineJitGetHashAbiVersion()==3,"requires PerfectHash JIT ABI 3");
-    demand(argc>1,"online fixtures [first last [raw|llvm]]");
+    demand(argc>1,"online fixtures [first_row last_row [raw|llvm]] (zero-based, inclusive)");
 #ifdef _WIN32
     ConfigureWindowsCpu();
 #endif
