@@ -73,6 +73,6 @@ python3 scripts/run_benchmark.py --github-user <github-username>
 
 ## 4. Expected Runtime & Sanity Check
 
-- Full build + 48-case AOT + Online `RawDog` NEON SIMD + `LLVM` MCJIT + SIMD `HashKeys` + `CompactPilot` completes in **~3–5 minutes** on M1–M5.
+- The archived full build + 48-case AOT + Online `RawDog` NEON SIMD + `LLVM` MCJIT + SIMD `HashKeys` + `CompactPilot` took **~3–5 minutes** on M1–M5. The current suite has 40 CHM cases.
 - On a 2020 `Apple M1` (`3.20 GHz`), `31K` 16-bit lookup reaches **`~0.52–0.54 ns/key` (`~1.87–1.91 Gkeys/s`)** in AOT and **`~0.54 ns/key`** in `< 20 µs` online `RawDog` NEON SIMD. Newer `M2` / `M3` / `M4` / `M5` P-cores (`3.5–4.5+ GHz`, wider frontends, `192 KiB` L1d) should push well below `0.45 ns/key` (`> 2.2–2.8+ Gkeys/s`)!
 - Proceed to [`agents/submission-and-privacy.md`](submission-and-privacy.md) to validate and open the PR.

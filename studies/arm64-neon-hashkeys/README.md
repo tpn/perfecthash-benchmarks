@@ -23,9 +23,11 @@ python3 -B studies/arm64-neon-hashkeys/analyze.py --check
 python3 -B -m unittest discover -s studies/arm64-neon-hashkeys
 ```
 
+The 48 historical identities come from the [original manifest](https://github.com/tpn/perfecthash-benchmarks/blob/1549906053fe8137d529dd55ad23f32e36ebf5a0/harness/manifest/manifest.json)
+with digest `3f1f749b959538c39dbe1c580849f0e8a4fcb695e0a10f430677879331c32840`.
 The replay reads [samples.csv](samples.csv) and the
-[fixture manifest](../../harness/manifest/manifest.json) with SHA-256
-`3f1f749b959538c39dbe1c580849f0e8a4fcb695e0a10f430677879331c32840`.
+[archived identities](../../harness/manifest/historical-identities.json) with SHA-256
+`4fbc3f7ba0f4f38bbce1b4f6dfeb5aa11cc2e65b3a094fc077acdd35a949be7b`.
 It needs no ARM hardware. The original timings came from a separate
 paired driver. The standard suite runs one revision at a time.
 

@@ -193,7 +193,19 @@ analysis on any CPU.
 
 ## What the Suite Measures & Verifies
 
-Every run evaluates **48 deterministic `Chm01` tables (`c00..c47`) and 5 `CompactPilot` tables**.
+The ABI 3 suite evaluates **40 fixed-size `Chm01` tables and 5 `CompactPilot` tables**.
+HologramWorld FastRange uses 65,152 vertices for both assignment widths.
+With RNG seed `0x2021050819811025` and a 4,096-attempt cap, only
+`XorShiftMultiplyRX` and `MultiplyXorShiftMultiplyRX` solved this case.
+The suite retains their original IDs and omits c06–c09 and c18–c21.
+All other groups keep all six hashes. Replay pins the winning seeds for one attempt.
+The online driver's first and last arguments select inclusive zero-based
+manifest rows. They are independent of the case IDs.
+Historical 48-table submissions retain their recorded dimensions. Key cases
+by manifest SHA-256 and ID together. IDs c10, c11, c22 and c23 identify
+different graphs in the earlier manifest. The leaderboard selects fastest
+31K results per run across configurations. It does not pair tables. Compare
+only matching inputs, dimensions and output contracts across revisions.
 The harness verifies the Chm01 fixtures against the SHA-256 digests in the
 [manifest](harness/manifest/manifest.json). CompactPilot checks that the
 scalar indices form a permutation and compares each batch with those indices.

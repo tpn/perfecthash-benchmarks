@@ -73,7 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <div class="output">
 <div class="output_area">
 <div class="output_subarea output_stream output_stdout output_text">
-<pre>SHA-256 verified for 70 analysis inputs across 4 manifests.
+<pre>SHA-256 verified for 72 analysis inputs across 4 manifests.
 </pre>
 </div>
 </div>
@@ -107,6 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
 <h2 id="01-·-Where-do-assignments-land?">01 · Where do assignments land?<a class="anchor-link" href="#01-%C2%B7-Where-do-assignments-land?">¶</a></h2><h3 id="HologramWorld-31016-Cache-Line-Occupancy-Study-(Appendix-A,-Figure-7)">HologramWorld-31016 Cache-Line Occupancy Study (Appendix A, Figure 7)<a class="anchor-link" href="#HologramWorld-31016-Cache-Line-Occupancy-Study-(Appendix-A,-Figure-7)">¶</a></h3><p>These 13 snapshots come from a 2022 PerfectHash v0.58 run of <strong>MultiplyShiftR</strong> on a Ryzen 9 3900X with raw seeds. The current default seed policy excludes the observed first shifts of 16 and 17. Reproducing those draws requires <code>--DisableOddSeeds</code>. The archived replay models the v0.58 assignment order. The CSVs contain counts, so we can verify the layout statistics here without the original key list.</p>
 <p>Each update records a new best graph. The slider follows <strong>discovery order</strong>, so attempt IDs can go backwards. The slider runs from <strong>Snapshot 0</strong> (Attempt 34) through <strong>Snapshot 6</strong> (Attempt 6,100) to <strong>Snapshot 12</strong> (Attempt 1,648,720). A cell counts nonzero assigned words in one cache line. An assignment of zero still encodes a valid edge. The plots use zero-based page, line and quarter indices. The CSV numbers pages from one. Byte ranges are inclusive offsets from the start of the 32-bit array.</p>
 <p>Let <strong>h(k)</strong> count the lines holding <em>k</em> nonzero words. <strong>Score = Σ k²h(k)</strong> rewards concentration. <strong>Rank = Score / (slots per line × Σ kh(k))</strong> normalizes by the actual nonzero count. The archived regression sets h(0) to zero for the fit only. The line is a least-squares trend and can go below zero. Switch fits to see the effect of using every observed count.</p>
+<p>The spatial control held the allocation at 131,072 vertices, twice the standard Classic size. Its equivalent at <code>32b2ef87</code> is <code>--TableElements=131072</code>.</p>
 </div>
 </div>
 </div>
@@ -410,9 +411,9 @@ plot(traces,{height:580,xaxis:{title:'Nonzero words per cache line',dtick:1},
 <div class="cell border-box-sizing text_cell rendered" id="cell-id=paper1-d9e268ba77fe"><div class="inner_cell">
 <div class="text_cell_render border-box-sizing rendered_html">
 <p><a id="hashes"></a></p>
-<h2 id="02-·-Six-hashes,-graph-geometry-and-seed-policy">02 · Six hashes, graph geometry and seed policy<a class="anchor-link" href="#02-%C2%B7-Six-hashes,-graph-geometry-and-seed-policy">¶</a></h2><h3 id="Construction-across-sys32-(§2.4)">Construction across sys32 (§2.4)<a class="anchor-link" href="#Construction-across-sys32-(%C2%A72.4)">¶</a></h3><p>The corpus contains Windows Control Flow Guard target tables. The six rows below are the curated symmetric hashes from §2.1.</p>
+<h2 id="02-·-Six-hashes,-graph-geometry-and-seed-policy">02 · Six hashes, graph geometry and seed policy<a class="anchor-link" href="#02-%C2%B7-Six-hashes,-graph-geometry-and-seed-policy">¶</a></h2><h3 id="Historical-full-corpus-control">Historical full-corpus control<a class="anchor-link" href="#Historical-full-corpus-control">¶</a></h3><p>The corpus contains Windows Control Flow Guard target tables. The six rows below are the curated symmetric hashes from §2.1.</p>
 <p><strong>Classic And</strong> (ClassicPow2) maps both legs into the same power-of-two array. <strong>Bipartite FastRange</strong> (BipartiteFastRange) sends the two legs into disjoint halves via multiply-high reduction. <strong>BipartitePow2</strong> uses two disjoint power-of-two halves. <strong>Norm</strong> enables the solver’s normalization policy, including its escape rules. <strong>Raw</strong> disables it. The policy flag alone does not tell us the parity of every winning multiplier.</p>
-<p>These full-corpus runs share an initial seed across files. Compare the first-attempt fraction with the long tail of attempts. A high initial success rate can coexist with expensive resizes. Throughput uses all solved keys divided by the median wall time.</p>
+<p>These full-corpus runs share an initial seed across files. Compare the first-attempt fraction with the long tail of attempts. These older searches allowed the allocation to grow. Only the first draw directly describes the starting geometry. The independent study below holds the size fixed. Throughput uses all solved keys divided by the median wall time.</p>
 </div>
 </div>
 </div>
@@ -488,7 +489,7 @@ plot(traces,{height:580,xaxis:{title:'Nonzero words per cache line',dtick:1},
 </table></div></div>
 </div>
 <div class="output_area">
-<div class="output_html rendered_html output_subarea"><div class="ph" id="ph-corpus"><strong>sys32 · all files</strong>
+<div class="output_html rendered_html output_subarea"><div class="ph" id="ph-corpus"><strong>Historical sys32 · multiple sizes</strong>
 <div class="controls"></div><div aria-live="polite" class="stats"></div><div class="plot"></div></div><script>((id,D,controls)=>{
     const root=document.getElementById('ph-'+id), slot=root.querySelector('.plot'),
           bar=root.querySelector('.controls'), info=root.querySelector('.stats'),
@@ -553,7 +554,7 @@ plot([{type:'heatmap',z,x:D.x,y:D.y,zmin:0,zmax:denom,showscale:false,xgap:3,yga
       el.addEventListener(slide?'input':'change',render);line.append(el);bar.append(line);
     }
     if(window.Plotly)render();else window.addEventListener('ph-plots-ready',render,{once:true});
-    })(...["corpus",{"x":["Classic And\u003cbr>Norm","Classic And\u003cbr>Raw","FastRange\u003cbr>Norm","FastRange\u003cbr>Raw"],"y":["MultiplyShiftR","MultiplyShiftRX","Mulshrolate2RX","Mulshrolate4RX","XorShiftMultiplyRX","MultiplyXorShiftMultiplyRX"],"z":[[[[3.383662095768864,5.293099655349417,28.1941776050451,31.39150839627484],[2.746791816381902,2.72119967734839,23.618977781036886,23.839407494316934],[5.135806995673535,5.80024932169832,29.1381535528342,31.295299552687542],[2.1520862359756543,2.199457358656596,5.241182078169685,5.648676395101562],[2.145779863606365,2.058883918750458,1.8413874019212437,1.8442472684608051],[2.068050157659309,2.0835227689374496,1.958495270220723,1.9603285180024932]],[[45.33988413874019,46.23450905624404,55.0047664442326,55.0047664442326],[53.92681674855174,53.92681674855174,41.2260761164479,41.2260761164479],[11.813448705727065,11.813448705727065,18.295812862066438,18.295812862066438],[53.149519689081174,50.70030065263621,55.54740778763658,53.61883112121434],[46.9751411600792,46.9751411600792,54.13947349123708,54.13947349123708],[51.30160592505683,55.92872332624478,55.694067610178195,55.51074283200117]],[[8,15,184,203],[6,6,150,150],[12,12,182,190],[6,6,10,12],[5,5,4,4],[5,5,5,5]],[[147,254,1151,1058],[148,150,837,895],[192,290,963,1008],[78,76,532,530],[27,29,20,20],[29,27,19,23]],[[47,112,2059,2267],[33,34,1739,1765],[65,83,1993,2185],[0,0,214,230],[0,0,0,0],[0,0,0,0]],[[2.878589546234824,2.890674214386547,2.709575353359805,2.7204147350950083],[2.8757820771760114,2.8760597119154983,2.6913070565850363,2.6929861432735858],[2.8818768661904017,2.8854888497288362,2.705443944050228,2.715985205406186],[2.8697786919766184,2.8697786919766184,2.6180470670345124,2.618806464427711],[2.8697786919766184,2.8697786919766184,2.6088342978020758,2.6088342978020758],[2.8697786919766184,2.8697786919766184,2.6088342978020758,2.6088342978020758]],[[2.7706193654366937,2.3616376477921457,0.27446673574665253,0.2670371532143802],[3.1088006305800366,3.143750661461647,0.2789173800288326,0.2761678445857498],[2.5083226615772616,2.175339223363565,0.27329310116306826,0.25540953212508877],[6.367819021217162,6.80535174976515,0.7696002409450275,0.7542350730503535],[8.161401741656087,8.230682491303787,7.363964544705616,7.429630977185717],[8.174273043586123,8.069361619196403,7.331212932695742,7.141554885504653]]]],"metrics":[["Mean attempts",2,""],["First attempt",1,"%"],["p95 attempts",0,""],["Maximum attempts",0,""],["Total resizes",0,""],["Mean V/N",3,""],["Throughput",2," Mkeys/s"]]},[["metric","Metric",["Mean attempts","First attempt","p95 attempts","Maximum attempts","Total resizes","Mean V/N","Throughput"]]]]);</script></div>
+    })(...["corpus",{"x":["Classic And\u003cbr>Norm","Classic And\u003cbr>Raw","FastRange\u003cbr>Norm","FastRange\u003cbr>Raw"],"y":["MultiplyShiftR","MultiplyShiftRX","Mulshrolate2RX","Mulshrolate4RX","XorShiftMultiplyRX","MultiplyXorShiftMultiplyRX"],"z":[[[[3.383662095768864,5.293099655349417,28.1941776050451,31.39150839627484],[2.746791816381902,2.72119967734839,23.618977781036886,23.839407494316934],[5.135806995673535,5.80024932169832,29.1381535528342,31.295299552687542],[2.1520862359756543,2.199457358656596,5.241182078169685,5.648676395101562],[2.145779863606365,2.058883918750458,1.8413874019212437,1.8442472684608051],[2.068050157659309,2.0835227689374496,1.958495270220723,1.9603285180024932]],[[45.33988413874019,46.23450905624404,55.0047664442326,55.0047664442326],[53.92681674855174,53.92681674855174,41.2260761164479,41.2260761164479],[11.813448705727065,11.813448705727065,18.295812862066438,18.295812862066438],[53.149519689081174,50.70030065263621,55.54740778763658,53.61883112121434],[46.9751411600792,46.9751411600792,54.13947349123708,54.13947349123708],[51.30160592505683,55.92872332624478,55.694067610178195,55.51074283200117]],[[8,15,184,203],[6,6,150,150],[12,12,182,190],[6,6,10,12],[5,5,4,4],[5,5,5,5]],[[147,254,1151,1058],[148,150,837,895],[192,290,963,1008],[78,76,532,530],[27,29,20,20],[29,27,19,23]],[[2.878589546234824,2.890674214386547,2.709575353359805,2.7204147350950083],[2.8757820771760114,2.8760597119154983,2.6913070565850363,2.6929861432735858],[2.8818768661904017,2.8854888497288362,2.705443944050228,2.715985205406186],[2.8697786919766184,2.8697786919766184,2.6180470670345124,2.618806464427711],[2.8697786919766184,2.8697786919766184,2.6088342978020758,2.6088342978020758],[2.8697786919766184,2.8697786919766184,2.6088342978020758,2.6088342978020758]],[[2.7706193654366937,2.3616376477921457,0.27446673574665253,0.2670371532143802],[3.1088006305800366,3.143750661461647,0.2789173800288326,0.2761678445857498],[2.5083226615772616,2.175339223363565,0.27329310116306826,0.25540953212508877],[6.367819021217162,6.80535174976515,0.7696002409450275,0.7542350730503535],[8.161401741656087,8.230682491303787,7.363964544705616,7.429630977185717],[8.174273043586123,8.069361619196403,7.331212932695742,7.141554885504653]]]],"metrics":[["Mean attempts",2,""],["First attempt",1,"%"],["p95 attempts",0,""],["Maximum attempts",0,""],["Mean V/N",3,""],["Throughput",2," Mkeys/s"]]},[["metric","Metric",["Mean attempts","First attempt","p95 attempts","Maximum attempts","Mean V/N","Throughput"]]]]);</script></div>
 </div>
 </div>
 </div>
@@ -562,7 +563,7 @@ plot([{type:'heatmap',z,x:D.x,y:D.y,zmin:0,zmax:denom,showscale:false,xgap:3,yga
 <div class="text_cell_render border-box-sizing rendered_html">
 <h3 id="How-sensitive-is-the-first-draw-to-the-starting-seed?">How sensitive is the first draw to the starting seed?<a class="anchor-link" href="#How-sensitive-is-the-first-draw-to-the-starting-seed?">¶</a></h3><p>The independent study uses 30 starts on each of <strong>500 sys32 files</strong>. The sample includes 38 files from each of the four size strata below 5,000 keys and all files from the two larger strata (229 and 119 files). The whole-corpus estimate weights each stratum by its share of all 13,637 files.</p>
 <p>The horizontal bars show <strong>95% confidence intervals</strong>. We combine between-file and within-file variation, apply a finite-population correction for sampled files and clip the normal intervals to the metric bounds. A stratum with no first-draw successes has a zero-width interval. The capped-attempt calculation uses the per-file intervals because individual attempt counts are unavailable. Compare the default multiplier policy with <strong>DisableOddSeeds</strong>, then switch the graph geometry.</p>
-<p><strong>IdealIID</strong> draws independent endpoints with replacement. <strong>IdealSimple</strong> excludes self-loops and duplicate edges. Both respect the selected geometry. The attempt cost counts an unsuccessful start as 128 attempts and stops before a resize.</p>
+<p><strong>IdealIID</strong> draws independent endpoints with replacement. <strong>IdealSimple</strong> excludes self-loops and duplicate edges. Both respect the selected geometry. The attempt cost counts an unsuccessful start as 128 attempts at the original allocation. The six real hashes, three layouts and two policies cover 540,000 starts, excluding the ideal controls.</p>
 <p>Try <strong>BipartiteFastRange</strong>. With default seeds, MultiplyXorShiftMultiplyRX wins on the first draw 56.19% of the time across the corpus, close to IdealIID at 55.99%. In the largest stratum the rates fall to 29.13% and 32.04%. Files with fewer than 1,000 keys account for 83.7% of the corpus. Only XorShiftMultiplyRX and MultiplyXorShiftMultiplyRX solve every sampled start under the default FastRange policy within 128 attempts.</p>
 </div>
 </div>
@@ -730,7 +731,7 @@ plot(['default','DisableOddSeeds','ideal'].map((policy,i)=>{
 </div>
 <div class="cell border-box-sizing text_cell rendered" id="cell-id=paper1-cc6affd1114e"><div class="inner_cell">
 <div class="text_cell_render border-box-sizing rendered_html">
-<h3 id="Fixed-size-trials-and-the-zero-key-control">Fixed-size trials and the zero-key control<a class="anchor-link" href="#Fixed-size-trials-and-the-zero-key-control">¶</a></h3><p>For each starting seed, the fixed-size test asks whether the solver found an acyclic graph within the attempt cap. Switch to <strong>First draw</strong> to count only immediate successes. The separate <strong>ZeroAndFixedPoint</strong> control measures complete runs with the normal retry policy. Classic rejects zero before solving because both endpoints would be zero. The FastRange offset places those endpoints in different halves. The full-run selector also includes Uniform1M and Sorted1M. Under default FastRange, MultiplyShiftR, MultiplyShiftRX and Mulshrolate2RX reach the resize limit on all five Uniform1M runs.</p>
+<h3 id="Fixed-size-trials-and-the-zero-key-control">Fixed-size trials and the zero-key control<a class="anchor-link" href="#Fixed-size-trials-and-the-zero-key-control">¶</a></h3><p>For each starting seed, the fixed-size test asks whether the solver found an acyclic graph within the attempt cap. Switch to <strong>First draw</strong> to count only immediate successes. The separate <strong>ZeroAndFixedPoint</strong> control measures complete runs under the historical multi-size policy. Classic rejects zero before solving because both endpoints would be zero. The FastRange offset places those endpoints in different halves. The full-run selector also includes Uniform1M and Sorted1M. The fixed-size 1M comparison below instead uses five distinct starts on one input at V=2,100,032.</p>
 </div>
 </div>
 </div>
@@ -920,7 +921,7 @@ plot([{type:'heatmap',z,x:D.x,y:D.y,zmin:0,zmax:denom,showscale:false,xgap:3,yga
 </table></div></div>
 </div>
 <div class="output_area">
-<div class="output_html rendered_html output_subarea"><div class="ph" id="ph-zero"><strong>Full runs with retries</strong>
+<div class="output_html rendered_html output_subarea"><div class="ph" id="ph-zero"><strong>Archived multi-size trials</strong>
 <div class="controls"></div><div aria-live="polite" class="stats"></div><div class="plot"></div></div><script>((id,D,controls)=>{
     const root=document.getElementById('ph-'+id), slot=root.querySelector('.plot'),
           bar=root.querySelector('.controls'), info=root.querySelector('.stats'),
@@ -989,6 +990,106 @@ plot([{type:'heatmap',z,x:D.x,y:D.y,zmin:0,zmax:denom,showscale:false,xgap:3,yga
 </div>
 <div class="output_area">
 <div class="output_html rendered_html output_subarea"><div class="ph-note">Zero-key control · classic_and 0/60 (0%) · bipartite_fastrange 60/60 (100%)</div></div>
+</div>
+<div class="output_area">
+<div class="output_html rendered_html output_subarea"><div class="ph-table"><strong>Fixed FastRange · 1M keys · 2,100,032 vertices · 64 attempts per Philox start</strong><table class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th>hash</th>
+<th>successes</th>
+<th>starts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MultiplyShiftR</td>
+<td>0</td>
+<td>5</td>
+</tr>
+<tr>
+<td>MultiplyShiftRX</td>
+<td>0</td>
+<td>5</td>
+</tr>
+<tr>
+<td>Mulshrolate2RX</td>
+<td>0</td>
+<td>5</td>
+</tr>
+<tr>
+<td>Mulshrolate4RX</td>
+<td>1</td>
+<td>5</td>
+</tr>
+<tr>
+<td>XorShiftMultiplyRX</td>
+<td>5</td>
+<td>5</td>
+</tr>
+<tr>
+<td>MultiplyXorShiftMultiplyRX</td>
+<td>5</td>
+<td>5</td>
+</tr>
+</tbody>
+</table></div></div>
+</div>
+<div class="output_area">
+<div class="output_html rendered_html output_subarea"><div class="ph-table"><strong>Fixed HologramWorld · one common start</strong><table class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th>hash</th>
+<th>v</th>
+<th>cap</th>
+<th>attempts</th>
+<th>solved</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MultiplyShiftR</td>
+<td>65152</td>
+<td>4096</td>
+<td>4096</td>
+<td>0</td>
+</tr>
+<tr>
+<td>MultiplyShiftRX</td>
+<td>65152</td>
+<td>4096</td>
+<td>4096</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Mulshrolate2RX</td>
+<td>65152</td>
+<td>4096</td>
+<td>4096</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Mulshrolate4RX</td>
+<td>65152</td>
+<td>4096</td>
+<td>4096</td>
+<td>0</td>
+</tr>
+<tr>
+<td>XorShiftMultiplyRX</td>
+<td>65152</td>
+<td>4096</td>
+<td>2</td>
+<td>1</td>
+</tr>
+<tr>
+<td>MultiplyXorShiftMultiplyRX</td>
+<td>65152</td>
+<td>4096</td>
+<td>2</td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div></div>
 </div>
 </div>
 </div>
@@ -1116,7 +1217,7 @@ plot(D.modes.flatMap((m,i)=>['default','DisableOddSeeds'].map((p,j)=>{
 </div>
 <div class="cell border-box-sizing text_cell rendered" id="cell-id=paper1-e44c39112fe6"><div class="inner_cell">
 <div class="text_cell_render border-box-sizing rendered_html">
-<h3 id="Sorted10M-·-separate-a-timeout-from-a-slow-solve">Sorted10M · separate a timeout from a slow solve<a class="anchor-link" href="#Sorted10M-%C2%B7-separate-a-timeout-from-a-slow-solve">¶</a></h3><p>The chart uses the original FastRange result wherever it succeeded. Only configurations that timed out use the follow-up with the solve deadline disabled. The table preserves the failed runs’ terminal counters. Those counters measure where the solver stopped. They do not estimate the attempts needed for success.</p>
+<h3 id="Sorted10M-·-separate-a-timeout-from-a-slow-solve">Sorted10M · separate a timeout from a slow solve<a class="anchor-link" href="#Sorted10M-%C2%B7-separate-a-timeout-from-a-slow-solve">¶</a></h3><p>This historical control allowed multiple sizes. The chart uses the original FastRange result wherever it succeeded. Only configurations that timed out use the follow-up with the solve deadline disabled. The table preserves the failed runs’ terminal counters. Those counters measure where the solver stopped. They do not estimate the attempts needed for success.</p>
 </div>
 </div>
 </div>
@@ -1167,7 +1268,7 @@ plot(D.modes.flatMap((m,i)=>['default','DisableOddSeeds'].map((p,j)=>{
 </table></div></div>
 </div>
 <div class="output_area">
-<div class="output_html rendered_html output_subarea"><div class="ph" id="ph-sorted"><strong>Sorted10M · successful FastRange runs</strong>
+<div class="output_html rendered_html output_subarea"><div class="ph" id="ph-sorted"><strong>Archived Sorted10M · multiple sizes</strong>
 <div class="controls"></div><div aria-live="polite" class="stats"></div><div class="plot"></div></div><script>((id,D,controls)=>{
     const root=document.getElementById('ph-'+id), slot=root.querySelector('.plot'),
           bar=root.querySelector('.controls'), info=root.querySelector('.stats'),
@@ -1232,7 +1333,7 @@ plot([{type:'heatmap',z,x:D.x,y:D.y,zmin:0,zmax:denom,showscale:false,xgap:3,yga
       el.addEventListener(slide?'input':'change',render);line.append(el);bar.append(line);
     }
     if(window.Plotly)render();else window.addEventListener('ph-plots-ready',render,{once:true});
-    })(...["sorted",{"x":["FastRange\u003cbr>Norm","FastRange\u003cbr>Raw"],"y":["MultiplyShiftR","MultiplyShiftRX","Mulshrolate2RX","Mulshrolate4RX","XorShiftMultiplyRX","MultiplyXorShiftMultiplyRX"],"z":[[[[2,11],[1,1],[1,1],[39,34],[1,1],[12,3]],[[1.9799630540000002,8.924746126],[1.0585314559999999,1.0578332000000001],[1.213222234,1.216698299],[37.988421605000006,29.125000951],[1.1427488510000001,1.138703454],[12.455291904,3.491691432]],[[0.08136829799999987,4.002230673000001],[0.023602167000000007,0.043165638999999825],[0.03759629400000017,0.022164033000000017],[11.284852936000004,1.1511797750000006],[0.012837222999999995,0.015511288999999807],[8.088087716999999,0.016379680000000008]],[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]]]],"metrics":[["Attempts",0,""],["Median time",3," s"],["Time IQR",3," s"],["Resizes",0,""]]},[["metric","Metric",["Attempts","Median time","Time IQR","Resizes"]]]]);</script></div>
+    })(...["sorted",{"x":["FastRange\u003cbr>Norm","FastRange\u003cbr>Raw"],"y":["MultiplyShiftR","MultiplyShiftRX","Mulshrolate2RX","Mulshrolate4RX","XorShiftMultiplyRX","MultiplyXorShiftMultiplyRX"],"z":[[[[2,11],[1,1],[1,1],[39,34],[1,1],[12,3]],[[1.9799630540000002,8.924746126],[1.0585314559999999,1.0578332000000001],[1.213222234,1.216698299],[37.988421605000006,29.125000951],[1.1427488510000001,1.138703454],[12.455291904,3.491691432]],[[0.08136829799999987,4.002230673000001],[0.023602167000000007,0.043165638999999825],[0.03759629400000017,0.022164033000000017],[11.284852936000004,1.1511797750000006],[0.012837222999999995,0.015511288999999807],[8.088087716999999,0.016379680000000008]]]],"metrics":[["Attempts",0,""],["Median time",3," s"],["Time IQR",3," s"]]},[["metric","Metric",["Attempts","Median time","Time IQR"]]]]);</script></div>
 </div>
 <div class="output_area">
 <div class="output_html rendered_html output_subarea"><div class="ph-table"><strong>Retried configurations · medians over 5 follow-up runs</strong><table class="dataframe">
@@ -3887,7 +3988,7 @@ plot(traces,{height:435,xaxis:{title:'Probes K · log scale',type:'log',dtick:1}
 </table></div></div>
 </div>
 <div class="output_area">
-<div class="output_html rendered_html output_subarea"><div class="ph-table"><strong>Historical dispatch control · 80 XOR, 80 stored batch, 72 emitted SIMD cases</strong><table class="dataframe">
+<div class="output_html rendered_html output_subarea"><div class="ph-table"><strong>Historical dispatch control · 60 XOR, 60 stored batch, 54 emitted SIMD cases</strong><table class="dataframe">
 <thead>
 <tr style="text-align: right;">
 <th>row_0</th>
@@ -3905,18 +4006,18 @@ plot(traces,{height:435,xaxis:{title:'Probes K · log scale',type:'log',dtick:1}
 <td>AOT_CPP_Native_Batch</td>
 <td>0</td>
 <td>0</td>
-<td>22</td>
-<td>55</td>
+<td>20</td>
+<td>38</td>
 <td>0</td>
-<td>3</td>
+<td>2</td>
 <td>0</td>
 </tr>
 <tr>
 <td>AOT_CPP_Native_Scalar</td>
-<td>4</td>
+<td>2</td>
 <td>1</td>
-<td>15</td>
-<td>53</td>
+<td>14</td>
+<td>36</td>
 <td>5</td>
 <td>1</td>
 <td>1</td>
@@ -3924,9 +4025,9 @@ plot(traces,{height:435,xaxis:{title:'Probes K · log scale',type:'log',dtick:1}
 <tr>
 <td>RawDog_SIMD</td>
 <td>1</td>
-<td>6</td>
+<td>5</td>
 <td>8</td>
-<td>49</td>
+<td>32</td>
 <td>5</td>
 <td>3</td>
 <td>0</td>
@@ -4296,6 +4397,7 @@ plot((s.protocol?['rotate']:['fixed','rotate']).map(trace=>{
 <div class="text_cell_render border-box-sizing rendered_html">
 <p><a id="merged"></a></p>
 <h2 id="06-·-Four-checkpoints-on-the-same-tables">06 · Four checkpoints on the same tables<a class="anchor-link" href="#06-%C2%B7-Four-checkpoints-on-the-same-tables">¶</a></h2><p>The <a href="https://github.com/tpn/perfecthash/tree/ca03b8ccd5edf35497c3cecf240fe3545202e1de">library revision</a> combines checked lookup, locality, emission and solver changes. The <a href="https://github.com/tpn/perfecthash-benchmarks/blob/9d4645280cb40dd36ce648874d609347528274f0/data/all_runs.csv">public run index</a> records separate submissions. Here we use the accompanying measurements. Select a CPU and checkpoint to compare hashes for Table 5. Compare stores with stores. The XOR reduction changes the output and lets the compiler use a different loop. The A76 has no emitted loop.</p>
+<p>The fleet comparisons exclude the larger HologramWorld FastRange replays at both word widths. Each supported profile contributes 36 tables. The separate Linux 7975WX controls at 65,152 vertices use the two hashes that solved within the cap. Only those local measurements are new.</p>
 </div>
 </div>
 </div>
@@ -4303,7 +4405,7 @@ plot((s.protocol?['rotate']:['fixed','rotate']).map(trace=>{
 <div class="output_wrapper">
 <div class="output">
 <div class="output_area">
-<div class="output_html rendered_html output_subarea"><div class="ph-table"><strong>48 cases each · SIMD ≤ native batch and warm compile under 60 µs</strong><table class="dataframe">
+<div class="output_html rendered_html output_subarea"><div class="ph-table"><strong>36 cases each · SIMD ≤ native batch and warm compile under 60 µs</strong><table class="dataframe">
 <thead>
 <tr style="text-align: right;">
 <th>platform</th>
@@ -4318,58 +4420,58 @@ plot((s.protocol?['rotate']:['fixed','rotate']).map(trace=>{
 <tr>
 <td>1x NVIDIA Grace Neoverse-V2</td>
 <td>WSL2</td>
-<td>48</td>
+<td>36</td>
 <td>0</td>
-<td>48</td>
+<td>36</td>
 <td>0</td>
 </tr>
 <tr>
 <td>1x NVIDIA Grace Neoverse-V2</td>
 <td>Windows</td>
-<td>48</td>
+<td>36</td>
 <td>0</td>
-<td>48</td>
+<td>36</td>
 <td>0</td>
 </tr>
 <tr>
 <td>AMD Ryzen Threadripper PRO 7975WX</td>
 <td>Linux</td>
-<td>48</td>
-<td>39</td>
-<td>48</td>
-<td>42</td>
+<td>36</td>
+<td>27</td>
+<td>36</td>
+<td>30</td>
 </tr>
 <tr>
 <td>AMD Ryzen Threadripper PRO 7975WX</td>
 <td>Windows</td>
-<td>46</td>
+<td>34</td>
 <td>0</td>
-<td>42</td>
+<td>30</td>
 <td>0</td>
 </tr>
 <tr>
 <td>Apple M1</td>
 <td>macOS</td>
-<td>48</td>
-<td>48</td>
-<td>48</td>
-<td>48</td>
+<td>36</td>
+<td>36</td>
+<td>36</td>
+<td>36</td>
 </tr>
 <tr>
 <td>Arm Cortex-A725</td>
 <td>Linux</td>
-<td>46</td>
-<td>20</td>
-<td>47</td>
-<td>18</td>
+<td>34</td>
+<td>16</td>
+<td>35</td>
+<td>15</td>
 </tr>
 <tr>
 <td>Arm Cortex-X925</td>
 <td>Linux</td>
-<td>48</td>
-<td>48</td>
-<td>48</td>
-<td>48</td>
+<td>36</td>
+<td>36</td>
+<td>36</td>
+<td>36</td>
 </tr>
 </tbody>
 </table></div></div>
@@ -4531,6 +4633,98 @@ plot(tiers.filter(k=>ordered[0][k]!==null).map(k=>({
     if(window.Plotly)render();else window.addEventListener('ph-plots-ready',render,{once:true});
     })(...["merged",{"rows":[{"revision":"e4534bad","cpu":"1x NVIDIA Grace Neoverse-V2 / WSL2","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":0.85282193061646,"AOT_CPP_Native_Batch":0.86572656048491,"RawDog_SIMD":0.71900793139025,"width":16.0,"compile_warm_us":100.703},{"revision":"e4534bad","cpu":"1x NVIDIA Grace Neoverse-V2 / WSL2","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":0.89997904307454,"AOT_CPP_Native_Batch":0.92980236007222,"RawDog_SIMD":0.77302037657983,"width":16.0,"compile_warm_us":104.103},{"revision":"e4534bad","cpu":"1x NVIDIA Grace Neoverse-V2 / WSL2","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":0.78833505287594,"AOT_CPP_Native_Batch":0.80042961697189,"RawDog_SIMD":0.7077234330668,"width":16.0,"compile_warm_us":96.703},{"revision":"e4534bad","cpu":"1x NVIDIA Grace Neoverse-V2 / WSL2","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":0.73876386381223,"AOT_CPP_Native_Batch":0.8052618003611,"RawDog_SIMD":0.69603591694609,"width":16.0,"compile_warm_us":117.004},{"revision":"e4534bad","cpu":"1x NVIDIA Grace Neoverse-V2 / WSL2","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.80486281274181,"AOT_CPP_Native_Batch":0.85201186484395,"RawDog_SIMD":0.74158095821511,"width":16.0,"compile_warm_us":104.503},{"revision":"e4534bad","cpu":"1x NVIDIA Grace Neoverse-V2 / WSL2","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.74077492262058,"AOT_CPP_Native_Batch":0.80445979494454,"RawDog_SIMD":0.72384414495744,"width":16.0,"compile_warm_us":117.004},{"revision":"e4534bad","cpu":"1x NVIDIA Grace Neoverse-V2 / Windows","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":0.84230719628579,"AOT_CPP_Native_Batch":1.0551005932422,"RawDog_SIMD":0.71777469693062,"width":8.0,"compile_warm_us":688.7},{"revision":"e4534bad","cpu":"1x NVIDIA Grace Neoverse-V2 / Windows","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":1.00472336858396,"AOT_CPP_Native_Batch":1.17842403920557,"RawDog_SIMD":0.75968854784627,"width":16.0,"compile_warm_us":132.8},{"revision":"e4534bad","cpu":"1x NVIDIA Grace Neoverse-V2 / Windows","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":0.71978978591695,"AOT_CPP_Native_Batch":0.89429649213309,"RawDog_SIMD":0.70165398503998,"width":16.0,"compile_warm_us":740.6},{"revision":"e4534bad","cpu":"1x NVIDIA Grace Neoverse-V2 / Windows","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":0.72019280371421,"AOT_CPP_Native_Batch":0.910820221821,"RawDog_SIMD":0.6907725045138,"width":16.0,"compile_warm_us":175.3},{"revision":"e4534bad","cpu":"1x NVIDIA Grace Neoverse-V2 / Windows","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":1.2513702605107,"AOT_CPP_Native_Batch":1.1804391281919,"RawDog_SIMD":0.71938676811968,"width":8.0,"compile_warm_us":937.4},{"revision":"e4534bad","cpu":"1x NVIDIA Grace Neoverse-V2 / Windows","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.87495163786433,"AOT_CPP_Native_Batch":1.05550361103946,"RawDog_SIMD":0.71334150116069,"width":8.0,"compile_warm_us":364.8},{"revision":"e4534bad","cpu":"AMD Ryzen Threadripper PRO 7975WX / Linux","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":0.99944786561775,"AOT_CPP_Native_Batch":1.02855381093629,"RawDog_SIMD":0.78592500644828,"width":8.0,"compile_warm_us":62.086},{"revision":"e4534bad","cpu":"AMD Ryzen Threadripper PRO 7975WX / Linux","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":1.40264702089244,"AOT_CPP_Native_Batch":1.36466259350013,"RawDog_SIMD":0.78584037271086,"width":16.0,"compile_warm_us":68.455},{"revision":"e4534bad","cpu":"AMD Ryzen Threadripper PRO 7975WX / Linux","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":0.9918187387155,"AOT_CPP_Native_Batch":0.92199187516121,"RawDog_SIMD":0.79544831699768,"width":4.0,"compile_warm_us":61.545},{"revision":"e4534bad","cpu":"AMD Ryzen Threadripper PRO 7975WX / Linux","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":0.8070753804488,"AOT_CPP_Native_Batch":0.842718274439,"RawDog_SIMD":0.77360878256384,"width":16.0,"compile_warm_us":62.476},{"revision":"e4534bad","cpu":"AMD Ryzen Threadripper PRO 7975WX / Linux","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":1.45576073639412,"AOT_CPP_Native_Batch":1.73959811065257,"RawDog_SIMD":0.72766072349755,"width":8.0,"compile_warm_us":49.176},{"revision":"e4534bad","cpu":"AMD Ryzen Threadripper PRO 7975WX / Linux","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":1.15593967629611,"AOT_CPP_Native_Batch":1.27239569899407,"RawDog_SIMD":0.78490940159917,"width":8.0,"compile_warm_us":48.104},{"revision":"e4534bad","cpu":"AMD Ryzen Threadripper PRO 7975WX / Windows","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":0.76210665462987,"AOT_CPP_Native_Batch":0.93379223626515,"RawDog_SIMD":0.73349239102399,"width":8.0,"compile_warm_us":965.0},{"revision":"e4534bad","cpu":"AMD Ryzen Threadripper PRO 7975WX / Windows","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":0.77822736652051,"AOT_CPP_Native_Batch":1.32431648181584,"RawDog_SIMD":0.73228333763219,"width":8.0,"compile_warm_us":1076.5},{"revision":"e4534bad","cpu":"AMD Ryzen Threadripper PRO 7975WX / Windows","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":0.77177908176425,"AOT_CPP_Native_Batch":0.78507866907403,"RawDog_SIMD":0.73550748001032,"width":8.0,"compile_warm_us":994.7},{"revision":"e4534bad","cpu":"AMD Ryzen Threadripper PRO 7975WX / Windows","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":0.74034369357751,"AOT_CPP_Native_Batch":0.78991488264122,"RawDog_SIMD":0.70931132318803,"width":16.0,"compile_warm_us":1122.4},{"revision":"e4534bad","cpu":"AMD Ryzen Threadripper PRO 7975WX / Windows","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.77742133092597,"AOT_CPP_Native_Batch":1.25822156306422,"RawDog_SIMD":0.67626386381223,"width":8.0,"compile_warm_us":898.5},{"revision":"e4534bad","cpu":"AMD Ryzen Threadripper PRO 7975WX / Windows","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.78628772246582,"AOT_CPP_Native_Batch":0.97288496259995,"RawDog_SIMD":0.73026824864586,"width":8.0,"compile_warm_us":856.5},{"revision":"e4534bad","cpu":"Apple M1 / macOS","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":1.17731171008512,"AOT_CPP_Native_Batch":1.42987087309776,"RawDog_SIMD":0.52828378901212,"width":4.0,"compile_warm_us":24.208},{"revision":"e4534bad","cpu":"Apple M1 / macOS","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":1.22769296492133,"AOT_CPP_Native_Batch":1.35380126386381,"RawDog_SIMD":0.57447768893474,"width":8.0,"compile_warm_us":29.875},{"revision":"e4534bad","cpu":"Apple M1 / macOS","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":6.09028001676554,"AOT_CPP_Native_Batch":5.10354736265153,"RawDog_SIMD":0.49503482073768,"width":8.0,"compile_warm_us":18.333},{"revision":"e4534bad","cpu":"Apple M1 / macOS","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":1.3428956022698,"AOT_CPP_Native_Batch":1.65976028501419,"RawDog_SIMD":0.47639927779211,"width":8.0,"compile_warm_us":18.125},{"revision":"e4534bad","cpu":"Apple M1 / macOS","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.67807341372195,"AOT_CPP_Native_Batch":0.79192997162755,"RawDog_SIMD":0.56035997549652,"width":4.0,"compile_warm_us":19.959},{"revision":"e4534bad","cpu":"Apple M1 / macOS","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.88378981815837,"AOT_CPP_Native_Batch":1.03307164044364,"RawDog_SIMD":0.51602801779727,"width":8.0,"compile_warm_us":24.166},{"revision":"e4534bad","cpu":"Arm Cortex-A725 / Linux","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":1.7686315127676,"AOT_CPP_Native_Batch":1.80132028630384,"RawDog_SIMD":1.25966839695641,"width":16.0,"compile_warm_us":64.72},{"revision":"e4534bad","cpu":"Arm Cortex-A725 / Linux","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":1.9146811323188,"AOT_CPP_Native_Batch":1.94769635027083,"RawDog_SIMD":1.30745421717823,"width":8.0,"compile_warm_us":77.711},{"revision":"e4534bad","cpu":"Arm Cortex-A725 / Linux","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":1.46626741036884,"AOT_CPP_Native_Batch":1.50321608202218,"RawDog_SIMD":1.31538157725045,"width":16.0,"compile_warm_us":72.544},{"revision":"e4534bad","cpu":"Arm Cortex-A725 / Linux","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":1.36309888444674,"AOT_CPP_Native_Batch":1.41397182099562,"RawDog_SIMD":1.29990569383544,"width":4.0,"compile_warm_us":67.392},{"revision":"e4534bad","cpu":"Arm Cortex-A725 / Linux","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":1.81189950348207,"AOT_CPP_Native_Batch":1.83136929326799,"RawDog_SIMD":1.21259591823575,"width":8.0,"compile_warm_us":58.512},{"revision":"e4534bad","cpu":"Arm Cortex-A725 / Linux","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":1.65010800876967,"AOT_CPP_Native_Batch":1.66919493164818,"RawDog_SIMD":1.30448397601238,"width":8.0,"compile_warm_us":62.576},{"revision":"e4534bad","cpu":"Arm Cortex-X925 / Linux","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":0.60491359298427,"AOT_CPP_Native_Batch":0.6122646376064,"RawDog_SIMD":0.53920154114006,"width":8.0,"compile_warm_us":30.048},{"revision":"e4534bad","cpu":"Arm Cortex-X925 / Linux","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":0.63651018828991,"AOT_CPP_Native_Batch":0.64514685968532,"RawDog_SIMD":0.55410110910498,"width":8.0,"compile_warm_us":49.312},{"revision":"e4534bad","cpu":"Arm Cortex-X925 / Linux","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":0.60626370260511,"AOT_CPP_Native_Batch":0.62309372581893,"RawDog_SIMD":0.52837245292752,"width":8.0,"compile_warm_us":28.768},{"revision":"e4534bad","cpu":"Arm Cortex-X925 / Linux","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":0.57930987232396,"AOT_CPP_Native_Batch":0.59891668816095,"RawDog_SIMD":0.52462841759092,"width":8.0,"compile_warm_us":29.248},{"revision":"e4534bad","cpu":"Arm Cortex-X925 / Linux","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.60104462213051,"AOT_CPP_Native_Batch":0.62090533917978,"RawDog_SIMD":0.52301634640186,"width":16.0,"compile_warm_us":32.08},{"revision":"e4534bad","cpu":"Arm Cortex-X925 / Linux","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.59059437064741,"AOT_CPP_Native_Batch":0.60284611168429,"RawDog_SIMD":0.53475222465824,"width":8.0,"compile_warm_us":28.928},{"revision":"e4534bad","cpu":"Broadcom BCM2712 Cortex-A76 / Linux","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":2.74835971756513,"AOT_CPP_Native_Batch":2.92755352076348,"RawDog_SIMD":null,"width":null,"compile_warm_us":null},{"revision":"e4534bad","cpu":"Broadcom BCM2712 Cortex-A76 / Linux","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":3.19630996904823,"AOT_CPP_Native_Batch":3.49290285659015,"RawDog_SIMD":null,"width":null,"compile_warm_us":null},{"revision":"e4534bad","cpu":"Broadcom BCM2712 Cortex-A76 / Linux","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":2.4455039334537,"AOT_CPP_Native_Batch":2.63424925844725,"RawDog_SIMD":null,"width":null,"compile_warm_us":null},{"revision":"e4534bad","cpu":"Broadcom BCM2712 Cortex-A76 / Linux","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":2.43759269409337,"AOT_CPP_Native_Batch":2.58506496646892,"RawDog_SIMD":null,"width":null,"compile_warm_us":null},{"revision":"e4534bad","cpu":"Broadcom BCM2712 Cortex-A76 / Linux","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":3.16824380964663,"AOT_CPP_Native_Batch":3.35937903017797,"RawDog_SIMD":null,"width":null,"compile_warm_us":null},{"revision":"e4534bad","cpu":"Broadcom BCM2712 Cortex-A76 / Linux","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":2.76119583440805,"AOT_CPP_Native_Batch":2.92412786948672,"RawDog_SIMD":null,"width":null,"compile_warm_us":null},{"revision":"ca03b8cc","cpu":"1x NVIDIA Grace Neoverse-V2 / WSL2","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":0.8536118454991,"AOT_CPP_Native_Batch":0.858049071447,"RawDog_SIMD":0.71414753675522,"width":8.0,"compile_warm_us":106.0},{"revision":"ca03b8cc","cpu":"1x NVIDIA Grace Neoverse-V2 / WSL2","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":0.8967428101625,"AOT_CPP_Native_Batch":0.91406854526696,"RawDog_SIMD":0.765330797008,"width":16.0,"compile_warm_us":92.8},{"revision":"ca03b8cc","cpu":"1x NVIDIA Grace Neoverse-V2 / WSL2","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":0.782281725561,"AOT_CPP_Native_Batch":0.78550586793913,"RawDog_SIMD":0.70568416301264,"width":16.0,"compile_warm_us":101.2},{"revision":"ca03b8cc","cpu":"1x NVIDIA Grace Neoverse-V2 / WSL2","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":0.71739183002321,"AOT_CPP_Native_Batch":0.78509478978592,"RawDog_SIMD":0.68875741552747,"width":16.0,"compile_warm_us":99.6},{"revision":"ca03b8cc","cpu":"1x NVIDIA Grace Neoverse-V2 / WSL2","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.80041349625999,"AOT_CPP_Native_Batch":0.80968290559711,"RawDog_SIMD":0.73389943899923,"width":16.0,"compile_warm_us":116.2},{"revision":"ca03b8cc","cpu":"1x NVIDIA Grace Neoverse-V2 / WSL2","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.73230348852205,"AOT_CPP_Native_Batch":0.78952798555584,"RawDog_SIMD":0.71858073252515,"width":16.0,"compile_warm_us":97.1},{"revision":"ca03b8cc","cpu":"1x NVIDIA Grace Neoverse-V2 / Windows","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":0.83303778694867,"AOT_CPP_Native_Batch":1.11515024503482,"RawDog_SIMD":0.72946221305133,"width":16.0,"compile_warm_us":142.9},{"revision":"ca03b8cc","cpu":"1x NVIDIA Grace Neoverse-V2 / Windows","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":1.01076863554295,"AOT_CPP_Native_Batch":1.20300812483879,"RawDog_SIMD":0.76653985039979,"width":8.0,"compile_warm_us":778.5},{"revision":"ca03b8cc","cpu":"1x NVIDIA Grace Neoverse-V2 / Windows","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":0.72019280371421,"AOT_CPP_Native_Batch":0.89953572349755,"RawDog_SIMD":0.71978978591695,"width":8.0,"compile_warm_us":572.3},{"revision":"ca03b8cc","cpu":"1x NVIDIA Grace Neoverse-V2 / Windows","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":0.72462599948414,"AOT_CPP_Native_Batch":0.90155081248388,"RawDog_SIMD":0.68916043332474,"width":16.0,"compile_warm_us":421.4},{"revision":"ca03b8cc","cpu":"1x NVIDIA Grace Neoverse-V2 / Windows","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":1.25459440288883,"AOT_CPP_Native_Batch":1.24290688676812,"RawDog_SIMD":0.73026824864586,"width":8.0,"compile_warm_us":617.9},{"revision":"ca03b8cc","cpu":"1x NVIDIA Grace Neoverse-V2 / Windows","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.87213051328347,"AOT_CPP_Native_Batch":1.02245615166366,"RawDog_SIMD":0.74356783595564,"width":4.0,"compile_warm_us":557.9},{"revision":"ca03b8cc","cpu":"AMD Ryzen Threadripper PRO 7975WX / Linux","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":1.18839066933196,"AOT_CPP_Native_Batch":1.21483266701058,"RawDog_SIMD":0.78414769796234,"width":8.0,"compile_warm_us":59.962},{"revision":"ca03b8cc","cpu":"AMD Ryzen Threadripper PRO 7975WX / Linux","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":1.61713712277534,"AOT_CPP_Native_Batch":1.55623307325251,"RawDog_SIMD":0.78454668558164,"width":8.0,"compile_warm_us":61.705},{"revision":"ca03b8cc","cpu":"AMD Ryzen Threadripper PRO 7975WX / Linux","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":1.23569689837503,"AOT_CPP_Native_Batch":1.14787125999484,"RawDog_SIMD":0.78555826025277,"width":16.0,"compile_warm_us":65.661},{"revision":"ca03b8cc","cpu":"AMD Ryzen Threadripper PRO 7975WX / Linux","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":0.98782886252257,"AOT_CPP_Native_Batch":1.02269796234202,"RawDog_SIMD":0.75822962342017,"width":16.0,"compile_warm_us":59.983},{"revision":"ca03b8cc","cpu":"AMD Ryzen Threadripper PRO 7975WX / Linux","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":1.51639073381481,"AOT_CPP_Native_Batch":1.74351544364199,"RawDog_SIMD":0.72639121743616,"width":8.0,"compile_warm_us":48.925},{"revision":"ca03b8cc","cpu":"AMD Ryzen Threadripper PRO 7975WX / Linux","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":1.26641894506061,"AOT_CPP_Native_Batch":1.3782281725561,"RawDog_SIMD":0.78257995873098,"width":16.0,"compile_warm_us":47.624},{"revision":"ca03b8cc","cpu":"AMD Ryzen Threadripper PRO 7975WX / Windows","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":0.78386961568223,"AOT_CPP_Native_Batch":0.86608524632448,"RawDog_SIMD":0.73389540882125,"width":8.0,"compile_warm_us":962.1},{"revision":"ca03b8cc","cpu":"AMD Ryzen Threadripper PRO 7975WX / Windows","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":0.71817771472788,"AOT_CPP_Native_Batch":1.38396311581119,"RawDog_SIMD":0.73026824864586,"width":16.0,"compile_warm_us":429.1},{"revision":"ca03b8cc","cpu":"AMD Ryzen Threadripper PRO 7975WX / Windows","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":0.75444931648182,"AOT_CPP_Native_Batch":0.78467565127676,"RawDog_SIMD":0.73349239102399,"width":4.0,"compile_warm_us":1028.6},{"revision":"ca03b8cc","cpu":"AMD Ryzen Threadripper PRO 7975WX / Windows","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":0.68633930874387,"AOT_CPP_Native_Batch":0.78910884704669,"RawDog_SIMD":0.7109233943771,"width":16.0,"compile_warm_us":920.8},{"revision":"ca03b8cc","cpu":"AMD Ryzen Threadripper PRO 7975WX / Windows","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.76774890379159,"AOT_CPP_Native_Batch":1.25862458086149,"RawDog_SIMD":0.67948800619035,"width":8.0,"compile_warm_us":125.3},{"revision":"ca03b8cc","cpu":"AMD Ryzen Threadripper PRO 7975WX / Windows","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.7818545266959,"AOT_CPP_Native_Batch":0.97691514057261,"RawDog_SIMD":0.73147730203766,"width":8.0,"compile_warm_us":1058.0},{"revision":"ca03b8cc","cpu":"Apple M1 / macOS","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":1.12610023858654,"AOT_CPP_Native_Batch":1.26513331828734,"RawDog_SIMD":0.53433711632706,"width":8.0,"compile_warm_us":18.916},{"revision":"ca03b8cc","cpu":"Apple M1 / macOS","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":1.12358137735362,"AOT_CPP_Native_Batch":1.22803149987103,"RawDog_SIMD":0.57363135156048,"width":8.0,"compile_warm_us":29.833},{"revision":"ca03b8cc","cpu":"Apple M1 / macOS","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":4.43184566030436,"AOT_CPP_Native_Batch":3.27653872194996,"RawDog_SIMD":0.503095176683,"width":8.0,"compile_warm_us":26.25},{"revision":"ca03b8cc","cpu":"Apple M1 / macOS","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":1.33280806680423,"AOT_CPP_Native_Batch":1.41794960665463,"RawDog_SIMD":0.47858766443126,"width":8.0,"compile_warm_us":18.75},{"revision":"ca03b8cc","cpu":"Apple M1 / macOS","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.63274197188548,"AOT_CPP_Native_Batch":0.76640282434872,"RawDog_SIMD":0.55969096595306,"width":8.0,"compile_warm_us":18.584},{"revision":"ca03b8cc","cpu":"Apple M1 / macOS","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.8280363360846,"AOT_CPP_Native_Batch":0.96001660433325,"RawDog_SIMD":0.51787383930874,"width":8.0,"compile_warm_us":24.625},{"revision":"ca03b8cc","cpu":"Arm Cortex-A725 / Linux","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":1.76947785014186,"AOT_CPP_Native_Batch":1.80520134769151,"RawDog_SIMD":1.26244518957957,"width":16.0,"compile_warm_us":57.488},{"revision":"ca03b8cc","cpu":"Arm Cortex-A725 / Linux","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":1.91971885478463,"AOT_CPP_Native_Batch":1.95589373226722,"RawDog_SIMD":1.31274584085633,"width":8.0,"compile_warm_us":75.936},{"revision":"ca03b8cc","cpu":"Arm Cortex-A725 / Linux","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":1.46885478462729,"AOT_CPP_Native_Batch":1.50883818029404,"RawDog_SIMD":1.3304101109105,"width":16.0,"compile_warm_us":58.688},{"revision":"ca03b8cc","cpu":"Arm Cortex-A725 / Linux","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":1.3632963631674,"AOT_CPP_Native_Batch":1.41475770570028,"RawDog_SIMD":1.3033313451122,"width":4.0,"compile_warm_us":58.353},{"revision":"ca03b8cc","cpu":"Arm Cortex-A725 / Linux","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":1.8143579120454,"AOT_CPP_Native_Batch":1.828862522569,"RawDog_SIMD":1.2145344338406,"width":16.0,"compile_warm_us":72.976},{"revision":"ca03b8cc","cpu":"Arm Cortex-A725 / Linux","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":1.64998710343049,"AOT_CPP_Native_Batch":1.6733339244261,"RawDog_SIMD":1.30887283982461,"width":8.0,"compile_warm_us":57.52},{"revision":"ca03b8cc","cpu":"Arm Cortex-X925 / Linux","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":0.60446221305133,"AOT_CPP_Native_Batch":0.6138122259479,"RawDog_SIMD":0.53404694351303,"width":16.0,"compile_warm_us":30.128},{"revision":"ca03b8cc","cpu":"Arm Cortex-X925 / Linux","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":0.63709053391798,"AOT_CPP_Native_Batch":0.64553778694867,"RawDog_SIMD":0.55088099690482,"width":8.0,"compile_warm_us":40.752},{"revision":"ca03b8cc","cpu":"Arm Cortex-X925 / Linux","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":0.5793783853495,"AOT_CPP_Native_Batch":0.59852979107557,"RawDog_SIMD":0.53533660046428,"width":16.0,"compile_warm_us":29.472},{"revision":"ca03b8cc","cpu":"Arm Cortex-X925 / Linux","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":0.58234862651535,"AOT_CPP_Native_Batch":0.60162899793655,"RawDog_SIMD":0.52334279081764,"width":16.0,"compile_warm_us":31.808},{"revision":"ca03b8cc","cpu":"Arm Cortex-X925 / Linux","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.60014186226464,"AOT_CPP_Native_Batch":0.62096982202734,"RawDog_SIMD":0.52805003868971,"width":8.0,"compile_warm_us":28.912},{"revision":"ca03b8cc","cpu":"Arm Cortex-X925 / Linux","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":0.59104978075832,"AOT_CPP_Native_Batch":0.60317255610008,"RawDog_SIMD":0.53791591436678,"width":8.0,"compile_warm_us":28.688},{"revision":"ca03b8cc","cpu":"Broadcom BCM2712 Cortex-A76 / Linux","hash":"Mulshrolate2RX","AOT_CPP_Native_Scalar":2.77738505932422,"AOT_CPP_Native_Batch":2.97420283079701,"RawDog_SIMD":null,"width":null,"compile_warm_us":null},{"revision":"ca03b8cc","cpu":"Broadcom BCM2712 Cortex-A76 / Linux","hash":"Mulshrolate4RX","AOT_CPP_Native_Scalar":3.19996534046944,"AOT_CPP_Native_Batch":3.34102559969048,"RawDog_SIMD":null,"width":null,"compile_warm_us":null},{"revision":"ca03b8cc","cpu":"Broadcom BCM2712 Cortex-A76 / Linux","hash":"MultiplyShiftR","AOT_CPP_Native_Scalar":2.4519159466082,"AOT_CPP_Native_Batch":2.63238328604591,"RawDog_SIMD":null,"width":null,"compile_warm_us":null},{"revision":"ca03b8cc","cpu":"Broadcom BCM2712 Cortex-A76 / Linux","hash":"MultiplyShiftRX","AOT_CPP_Native_Scalar":2.44371050425587,"AOT_CPP_Native_Batch":2.57066111039464,"RawDog_SIMD":null,"width":null,"compile_warm_us":null},{"revision":"ca03b8cc","cpu":"Broadcom BCM2712 Cortex-A76 / Linux","hash":"MultiplyXorShiftMultiplyRX","AOT_CPP_Native_Scalar":3.16832038302811,"AOT_CPP_Native_Batch":3.30751870002579,"RawDog_SIMD":null,"width":null,"compile_warm_us":null},{"revision":"ca03b8cc","cpu":"Broadcom BCM2712 Cortex-A76 / Linux","hash":"XorShiftMultiplyRX","AOT_CPP_Native_Scalar":2.76604816868713,"AOT_CPP_Native_Batch":2.93008447253031,"RawDog_SIMD":null,"width":null,"compile_warm_us":null}],"cpus":["1x NVIDIA Grace Neoverse-V2 / WSL2","1x NVIDIA Grace Neoverse-V2 / Windows","AMD Ryzen Threadripper PRO 7975WX / Linux","AMD Ryzen Threadripper PRO 7975WX / Windows","Apple M1 / macOS","Arm Cortex-A725 / Linux","Arm Cortex-X925 / Linux","Broadcom BCM2712 Cortex-A76 / Linux"]},[["cpu","Profile",["1x NVIDIA Grace Neoverse-V2 / WSL2","1x NVIDIA Grace Neoverse-V2 / Windows","AMD Ryzen Threadripper PRO 7975WX / Linux","AMD Ryzen Threadripper PRO 7975WX / Windows","Apple M1 / macOS","Arm Cortex-A725 / Linux","Arm Cortex-X925 / Linux","Broadcom BCM2712 Cortex-A76 / Linux"],4],["rev","Revision",["ca03b8cc","e4534bad"]],["output","Output",["Stored IDs","XOR only"]]]]);</script></div>
 </div>
+<div class="output_area">
+<div class="output_html rendered_html output_subarea"><div class="ph-table"><strong>Separate 7975WX run · HologramWorld FastRange · native and best emitted stores in ns/key</strong><table class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th>bits</th>
+<th>hash</th>
+<th>tier</th>
+<th>width</th>
+<th>Q1</th>
+<th>median</th>
+<th>Q3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>16</td>
+<td>MultiplyXorShiftMultiplyRX</td>
+<td>AOT_CPP_Native_Batch</td>
+<td>1</td>
+<td>1.513</td>
+<td>1.514</td>
+<td>1.530</td>
+</tr>
+<tr>
+<td>16</td>
+<td>MultiplyXorShiftMultiplyRX</td>
+<td>RawDog_SIMD</td>
+<td>8</td>
+<td>0.753</td>
+<td>0.753</td>
+<td>0.754</td>
+</tr>
+<tr>
+<td>16</td>
+<td>XorShiftMultiplyRX</td>
+<td>AOT_CPP_Native_Batch</td>
+<td>1</td>
+<td>1.464</td>
+<td>1.464</td>
+<td>1.480</td>
+</tr>
+<tr>
+<td>16</td>
+<td>XorShiftMultiplyRX</td>
+<td>RawDog_SIMD</td>
+<td>8</td>
+<td>0.810</td>
+<td>0.811</td>
+<td>0.811</td>
+</tr>
+<tr>
+<td>32</td>
+<td>MultiplyXorShiftMultiplyRX</td>
+<td>AOT_CPP_Native_Batch</td>
+<td>1</td>
+<td>2.014</td>
+<td>2.024</td>
+<td>2.033</td>
+</tr>
+<tr>
+<td>32</td>
+<td>MultiplyXorShiftMultiplyRX</td>
+<td>RawDog_SIMD</td>
+<td>4</td>
+<td>0.856</td>
+<td>0.859</td>
+<td>0.874</td>
+</tr>
+<tr>
+<td>32</td>
+<td>XorShiftMultiplyRX</td>
+<td>AOT_CPP_Native_Batch</td>
+<td>1</td>
+<td>1.145</td>
+<td>1.146</td>
+<td>1.169</td>
+</tr>
+<tr>
+<td>32</td>
+<td>XorShiftMultiplyRX</td>
+<td>RawDog_SIMD</td>
+<td>4</td>
+<td>0.890</td>
+<td>0.891</td>
+<td>0.891</td>
+</tr>
+</tbody>
+</table></div></div>
+</div>
+<div class="output_area">
+<div class="output_html rendered_html output_subarea"><div class="ph-note">Nine samples per row. The CPU stayed pinned but frequency varied. Quartiles describe this run only. SIMD rows select the fastest median across widths 4, 8 and 16.</div></div>
+</div>
 </div>
 </div>
 </div>
@@ -4559,10 +4753,10 @@ plot(tiers.filter(k=>ordered[0][k]!==null).map(k=>({
 <tr>
 <td>AOT_CPP_Native_Batch</td>
 <td>BipartiteFastRange</td>
-<td>192</td>
-<td>0.995</td>
-<td>1.015</td>
-<td>1.006</td>
+<td>96</td>
+<td>1.000</td>
+<td>1.005</td>
+<td>1.007</td>
 </tr>
 <tr>
 <td>AOT_CPP_Native_Batch</td>
@@ -4575,10 +4769,10 @@ plot(tiers.filter(k=>ordered[0][k]!==null).map(k=>({
 <tr>
 <td>HashKeys</td>
 <td>BipartiteFastRange</td>
-<td>120</td>
-<td>1.009</td>
-<td>1.008</td>
-<td>1.221</td>
+<td>60</td>
+<td>1.011</td>
+<td>1.011</td>
+<td>1.253</td>
 </tr>
 <tr>
 <td>HashKeys</td>
@@ -4591,10 +4785,10 @@ plot(tiers.filter(k=>ordered[0][k]!==null).map(k=>({
 <tr>
 <td>RawDog_Emitted_Scalar_Batch</td>
 <td>BipartiteFastRange</td>
-<td>168</td>
-<td>1.328</td>
-<td>1.607</td>
-<td>1.594</td>
+<td>84</td>
+<td>1.259</td>
+<td>1.621</td>
+<td>1.613</td>
 </tr>
 <tr>
 <td>RawDog_Emitted_Scalar_Batch</td>
@@ -4607,10 +4801,10 @@ plot(tiers.filter(k=>ordered[0][k]!==null).map(k=>({
 <tr>
 <td>RawDog_SIMD</td>
 <td>BipartiteFastRange</td>
-<td>504</td>
-<td>0.975</td>
-<td>1.309</td>
-<td>1.305</td>
+<td>252</td>
+<td>0.990</td>
+<td>1.342</td>
+<td>1.341</td>
 </tr>
 <tr>
 <td>RawDog_SIMD</td>
@@ -4932,12 +5126,12 @@ jupyter<span class="w"> </span>nbconvert<span class="w"> </span>--to<span class=
 <div class="output">
 <div class="output_area">
 <div class="output_subarea output_stream output_stdout output_text">
-<pre>SHA-256 verified for 70 analysis inputs across 4 manifests.
+<pre>SHA-256 verified for 72 analysis inputs across 4 manifests.
 </pre>
 </div>
 </div>
 <div class="output_area">
-<div class="output_html rendered_html output_subarea"><div class="ph-table"><strong>70 analysis inputs · unchanged through the final cell</strong><table class="dataframe">
+<div class="output_html rendered_html output_subarea"><div class="ph-table"><strong>72 analysis inputs · unchanged through the final cell</strong><table class="dataframe">
 <thead>
 <tr style="text-align: right;">
 <th>Source in data/</th>
@@ -5140,6 +5334,16 @@ jupyter<span class="w"> </span>nbconvert<span class="w"> </span>--to<span class=
 <td>findbestgraph_cpu_payoff.csv</td>
 <td>44</td>
 <td>7b0ab1efa6cd</td>
+</tr>
+<tr>
+<td>fixed_cpu.csv</td>
+<td>36</td>
+<td>5d2045d52543</td>
+</tr>
+<tr>
+<td>fixed_lookup.csv</td>
+<td>16</td>
+<td>3babb822f175</td>
 </tr>
 <tr>
 <td>fleet_cpu_downsize64.csv</td>

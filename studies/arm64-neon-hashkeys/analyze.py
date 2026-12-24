@@ -13,8 +13,8 @@ from statistics import geometric_mean, median
 from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
-MANIFEST = HERE.parents[1] / "harness/manifest/manifest.json"
-MANIFEST_SHA256 = "3f1f749b959538c39dbe1c580849f0e8a4fcb695e0a10f430677879331c32840"
+MANIFEST = HERE.parents[1] / "harness/manifest/historical-identities.json"
+MANIFEST_SHA256 = "4fbc3f7ba0f4f38bbce1b4f6dfeb5aa11cc2e65b3a094fc077acdd35a949be7b"
 HEADER = ("processor,cpu,mode,case,placement,step,side,keys,elapsed_ns,"
           "cpu_before,cpu_after,mhz_before,mhz_after,rawdog").split(",")
 CPUS = {"A725": (0, 10), "X925": (5, 15)}
