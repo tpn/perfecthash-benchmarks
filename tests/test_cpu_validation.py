@@ -352,6 +352,15 @@ class CpuValidationTests(unittest.TestCase):
                      cpu="native", arch="x86_64", cases=[f["id"] for f in self.cases])
         (self.raw / "aot-build.json").write_text(json.dumps(build))
 
+    def test_original_manifest_requires_original_commit(self):
+        self.cases = json.loads(validator.MANIFEST.with_name("historical-identities.json").read_bytes())
+        self.prepare("Linux", legacy=True)
+        self.sub["manifest_sha256"] = next(iter(validator.LEGACY_MANIFEST_SHAS))
+        self.assertIn("manifest_sha256 mismatch", self.errors())
+        self.sub["perfecthash_commit"] = validator.LEGACY_COMMIT
+        self.toolchain["perfecthash_source"]["git_commit"] = validator.LEGACY_COMMIT
+        self.assertEqual(self.errors(), "")
+
     def test_abi3_rejects_mixed_geometry(self):
         self.prepare_lookup("Linux")
         self.assertEqual(self.errors(), "")
