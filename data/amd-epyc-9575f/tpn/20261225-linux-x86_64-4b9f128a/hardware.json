@@ -1,0 +1,12 @@
+{
+  "platform_slug": "amd-epyc-9575f",
+  "cpu_model": "AMD EPYC 9575F",
+  "os": "Linux",
+  "arch": "x86_64",
+  "logical_cpus": 256,
+  "l1d_cache_bytes": 49152,
+  "l2_cache_bytes": 1048576,
+  "l3_cache_bytes": 33554432,
+  "max_clock_mhz": 5008.9,
+  "page_size_bytes": 4096
+}

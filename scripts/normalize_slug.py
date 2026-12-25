@@ -11,6 +11,8 @@ import re
 import subprocess
 import sys
 
+LINUX_CPU_ROOT = Path("/sys/devices/system/cpu")
+
 
 def normalize_cpu_slug(raw_cpu: str) -> str:
     """Convert a raw CPU brand string into a clean, canonical kebab-case slug."""
@@ -51,12 +53,87 @@ def normalize_cpu_slug(raw_cpu: str) -> str:
 
 def _run_text(cmd: list[str]) -> str:
     try:
-        return subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL, timeout=5).strip()
+        return subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL, timeout=5,
+                                       env={**os.environ, "LC_ALL": "C"}).strip()
     except Exception:
         return ""
 
 
-def detect_hardware(platform_slug_override: str | None = None, cpu_name_override: str | None = None) -> dict:
+def _sysfs(path: Path) -> str:
+    try:
+        return path.read_text(errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def _arm_core_model(cpu: Path) -> str:
+    # MIDR identifies the core. Match the implementer and part number,
+    # ignoring variant and revision.
+    try:
+        midr = int(_sysfs(cpu / "regs/identification/midr_el1"), 16)
+    except ValueError:
+        return ""
+    if midr >> 24 != 0x41:
+        return ""
+    return {0xD85: "ARM Cortex-X925", 0xD87: "ARM Cortex-A725"}.get((midr >> 4) & 0xFFF, "")
+
+
+def _linux_caches(cpu: Path) -> dict[int, int]:
+    caches = {}
+    for index in (cpu / "cache").glob("index*"):
+        if _sysfs(index / "type") not in ("Data", "Unified"):
+            continue
+        level = _sysfs(index / "level")
+        size = re.fullmatch(r"(\d+)([KMG]?)", _sysfs(index / "size"))
+        if level in ("1", "2", "3") and size:
+            caches[int(level)] = int(size[1]) * {"": 1, "K": 1024, "M": 1024**2, "G": 1024**3}[size[2]]
+    return caches
+
+
+def _model_name(value: object) -> str:
+    name = value.strip() if isinstance(value, str) else ""
+    return "" if name == "-" else name
+
+
+def _clock_mhz(value: object) -> float | None:
+    # Missing or non-numeric frequencies must not discard the CPU name.
+    try:
+        return round(float(value), 1)
+    except (TypeError, ValueError):
+        return None
+
+
+def _lscpu(pin_cpu: int | None) -> tuple[str, float | None]:
+    if pin_cpu is not None:
+        # Prefer a per-CPU fallback when the MIDR is unknown or unavailable.
+        text = _run_text(["lscpu", "-J", "-e=CPU,MODELNAME,MAXMHZ"])
+        try:
+            for row in json.loads(text)["cpus"]:
+                if int(row["cpu"]) == pin_cpu:
+                    model = _model_name(row.get("modelname"))
+                    if model:
+                        return model, _clock_mhz(row.get("maxmhz"))
+                    break
+        except (KeyError, TypeError, ValueError):
+            pass
+    # Older lscpu versions lack MODELNAME. A summary can list multiple
+    # models and clock limits, so only use unambiguous values for a pin.
+    try:
+        rows = json.loads(_run_text(["lscpu", "-J"]))["lscpu"]
+        entries = {}
+        for row in rows:
+            name = str(row["field"]).rstrip(":").lower()
+            if pin_cpu is not None and name in entries and entries[name] != row["data"]:
+                entries[name] = None
+            else:
+                entries[name] = row["data"]
+        return _model_name(entries.get("model name")), _clock_mhz(entries.get("cpu max mhz"))
+    except (KeyError, TypeError, ValueError):
+        return "", None
+
+
+def detect_hardware(platform_slug_override: str | None = None, cpu_name_override: str | None = None,
+                    *, pin_cpu: int | None = None) -> dict:
     """Collect public-safe hardware metadata (zero hostnames, usernames, serials, or local paths)."""
     sys_name = platform.system()
     machine = platform.machine().lower()
@@ -108,24 +185,27 @@ def detect_hardware(platform_slug_override: str | None = None, cpu_name_override
             max_mhz = round(int(freq) / 1_000_000.0, 1)
 
     elif sys_name == "Linux":
-        lscpu_txt = _run_text(["lscpu", "-J"])
-        if lscpu_txt:
-            try:
-                entries = {e["field"].rstrip(":").lower(): e["data"] for e in json.loads(lscpu_txt).get("lscpu", [])}
-                if not cpu_model:
-                    cpu_model = entries.get("model name", "")
-                if "cpu max mhz" in entries:
-                    try:
-                        max_mhz = round(float(entries["cpu max mhz"]), 1)
-                    except ValueError:
-                        pass
-            except Exception:
-                pass
-        if not cpu_model and Path("/proc/cpuinfo").is_file():
-            for line in Path("/proc/cpuinfo").read_text(errors="ignore").splitlines():
-                if line.lower().startswith("model name"):
-                    cpu_model = line.split(":", 1)[1].strip()
-                    break
+        name, max_mhz = _lscpu(pin_cpu)
+        cpu_model = cpu_model or name
+        if pin_cpu is not None:
+            cpu = LINUX_CPU_ROOT / f"cpu{pin_cpu}"
+            if not cpu_name_override and machine in ("aarch64", "arm64"):
+                cpu_model = _arm_core_model(cpu) or cpu_model
+            caches = _linux_caches(cpu)
+            l1d_bytes, l2_bytes, l3_bytes = caches.get(1), caches.get(2), caches.get(3)
+            max_khz = _sysfs(cpu / "cpufreq/cpuinfo_max_freq")
+            if max_khz.isdigit() and int(max_khz) > 0:
+                max_mhz = round(int(max_khz) / 1000, 1)
+        if not cpu_model:
+            processor = ""
+            for line in _sysfs(Path("/proc/cpuinfo")).splitlines():
+                field, _, value = line.partition(":")
+                if field.strip().lower() == "processor":
+                    processor = value.strip()
+                elif field.strip().lower() == "model name" and (pin_cpu is None or processor == str(pin_cpu)):
+                    cpu_model = _model_name(value)
+                    if cpu_model:
+                        break
 
     elif sys_name == "Windows":
         if not cpu_model:
@@ -167,13 +247,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cpu", help="Normalize a literal CPU model string and print the slug")
     parser.add_argument("--probe-json", action="store_true", help="Probe current host and emit sanitized JSON")
+    parser.add_argument("--pin-cpu", type=int, help="Probe this logical CPU on Linux")
     args = parser.parse_args()
+    if args.pin_cpu is not None and (args.pin_cpu < 0 or not (LINUX_CPU_ROOT / f"cpu{args.pin_cpu}").is_dir()):
+        parser.error("--pin-cpu requires an existing Linux CPU")
     if args.cpu:
         print(normalize_cpu_slug(args.cpu))
     elif args.probe_json:
-        print(json.dumps(detect_hardware(), indent=2))
+        print(json.dumps(detect_hardware(pin_cpu=args.pin_cpu), indent=2))
     else:
-        print(detect_hardware()["platform_slug"])
+        print(detect_hardware(pin_cpu=args.pin_cpu)["platform_slug"])
 
 
 if __name__ == "__main__":

@@ -177,20 +177,55 @@ def stage_perfecthash_source(
     return ph_dir, meta
 
 
+def native_arch_default(hw: dict, aot_cpu: str, cmake_args: list[str]) -> str:
+    """Match local Linux x86-64 library builds to the native AOT default."""
+    if hw["os"] not in ("Linux", "WSL2") or hw["arch"] not in ("x86_64", "amd64") or aot_cpu != "native":
+        return "OFF"
+    # Leave toolchain builds portable. PerfectHash itself respects explicit
+    # -march/-mcpu flags, and a later user-supplied -D can override this default.
+    if os.environ.get("CMAKE_TOOLCHAIN_FILE") or any(
+        arg.startswith(("-DCMAKE_TOOLCHAIN_FILE", "--toolchain", "-DCMAKE_SYSTEM_NAME",
+                        "-DCMAKE_C_COMPILER_TARGET", "-DCMAKE_CXX_COMPILER_TARGET"))
+        for arg in cmake_args
+    ):
+        return "OFF"
+    return "ON"
+
+
+def configure_library(build_dir: Path, cmake_cmd: list[str]) -> None:
+    # The runner owns this build directory. Start with fresh CMake metadata
+    # so an earlier toolchain or explicit CPU does not override today's flags.
+    # This also works with CMake 3.20, before --fresh was available.
+    (build_dir / "CMakeCache.txt").unlink(missing_ok=True)
+    files = build_dir / "CMakeFiles"
+    if files.is_dir():
+        shutil.rmtree(files)
+    subprocess.run(cmake_cmd, check=True)
+
+
 def extract_cmake_compile_samples(build_dir: Path, replacements: list[tuple[str, str]]) -> dict[str, str]:
     cc_json = build_dir / "compile_commands.json"
     if not cc_json.is_file():
         return {}
     samples: dict[str, str] = {}
-    wanted = ("Graph.c", "GraphAvx.c", "GraphNeon.c", "ChmOnline01RawDog.c", "online.cpp", "meta.c", "extra.c")
+    # Select the objects the drivers actually link. The compile database
+    # includes other library targets even when they are never built.
+    core = "PerfectHashOnlineCoreStatic"
+    online = core if os.name == "nt" else "PerfectHashOnline"
+    targets = {
+        "Graph.c": core, "GraphAvx.c": core, "GraphAvx.cpp": core,
+        "GraphNeon.c": core, "GraphNeon.cpp": core, "PilotMphf.cpp": core,
+        "ChmOnline01RawDog.c": online, "PerfectHashOnlineJit.c": online,
+        "online.cpp": "online", "meta.c": "online", "extra.c": "extra",
+    }
     try:
         entries = json.loads(cc_json.read_text())
         for item in entries:
-            fpath = item.get("file", "")
-            for w in wanted:
-                if fpath.endswith("/" + w) or fpath.endswith("\\" + w):
-                    if w not in samples and item.get("command"):
-                        samples[w] = sanitize_path_str(item["command"], replacements)
+            name = item.get("file", "").replace("\\", "/").rsplit("/", 1)[-1]
+            command = item.get("command", "")
+            target = targets.get(name)
+            if target and f"CMakeFiles/{target}.dir/" in command.replace("\\", "/"):
+                samples.setdefault(name, sanitize_path_str(command, replacements))
     except Exception:
         pass
     return samples
@@ -375,14 +410,23 @@ def main() -> None:
     elif args.windows_qos or args.windows_min_mhz is not None:
         parser.error("--windows-qos and --windows-min-mhz require Windows")
 
-    if args.pin_cpu is not None and os.name != "nt":
-        if not sys.platform.startswith("linux") or not shutil.which("taskset"):
-            parser.error("--pin-cpu requires Linux taskset or Windows")
-        if not re.fullmatch(r"[0-9]+", args.pin_cpu):
-            parser.error("Linux --pin-cpu expects a single logical CPU number")
-        args.pin_cpu = str(int(args.pin_cpu))
-        if hasattr(os, "sched_getaffinity") and int(args.pin_cpu) not in os.sched_getaffinity(0):
-            parser.error(f"CPU {args.pin_cpu} is outside the allowed affinity mask")
+    pin_prefix: list[str] = []
+    linux_pin = None
+    if sys.platform.startswith("linux") and shutil.which("taskset"):
+        if args.pin_cpu is not None:
+            if not re.fullmatch(r"[0-9]+", args.pin_cpu):
+                parser.error("Linux --pin-cpu expects a single logical CPU number")
+            linux_pin = int(args.pin_cpu)
+            if hasattr(os, "sched_getaffinity") and linux_pin not in os.sched_getaffinity(0):
+                parser.error(f"CPU {linux_pin} is outside the allowed affinity mask")
+        elif hasattr(os, "sched_getaffinity"):
+            allowed = sorted(os.sched_getaffinity(0))
+            linux_pin = allowed[min(2, len(allowed) - 1)]
+        if linux_pin is not None:
+            affinity_label = str(linux_pin)
+            pin_prefix = ["taskset", "-c", affinity_label]
+    elif args.pin_cpu is not None and os.name != "nt":
+        parser.error("--pin-cpu requires Linux taskset or Windows")
 
     gh_user = args.github_user or detect_github_user()
     if not gh_user:
@@ -390,7 +434,7 @@ def main() -> None:
     if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?", gh_user):
         raise SystemExit(f"Invalid --github-user: {gh_user!r}")
 
-    hw = detect_hardware(args.platform_slug, args.cpu_name)
+    hw = detect_hardware(args.platform_slug, args.cpu_name, pin_cpu=linux_pin)
     slug = hw["platform_slug"]
     cache_dir = ROOT / ".cache"
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -443,7 +487,7 @@ def main() -> None:
         "-DPERFECTHASH_ENABLE_TESTS=OFF",
         "-DPERFECTHASH_ENABLE_INSTALL=OFF",
         "-DPERFECTHASH_STATIC_LLVM=OFF",
-        "-DPERFECTHASH_ENABLE_NATIVE_ARCH=OFF",
+        f"-DPERFECTHASH_ENABLE_NATIVE_ARCH={native_arch_default(hw, args.aot_cpu, args.extra_cmake_arg)}",
         f"-DPH_BENCH_HARNESS_DIR={harness_dir}",
         f"-DPython3_EXECUTABLE={sys.executable}",
         *args.extra_cmake_arg,
@@ -455,7 +499,7 @@ def main() -> None:
         print(f"Found LLVM CMake config: {llvm_dir}", file=sys.stderr, flush=True)
         cmake_cmd.append(f"-DLLVM_DIR={llvm_dir}")
 
-    subprocess.run(cmake_cmd, check=True)
+    configure_library(build_dir, cmake_cmd)
     targets = ["PerfectHashOnline", "extra", "online"]
     cmake_build_cmd = ["cmake", "--build", str(build_dir), "--config", "Release", "--parallel", "6", "--target", *targets]
     subprocess.run(cmake_build_cmd, check=True)
@@ -481,16 +525,6 @@ def main() -> None:
     if args.no_rust:
         aot_cmd.append("--no-rust")
     subprocess.run(aot_cmd, check=True)
-
-    pin_prefix: list[str] = []
-    if sys.platform.startswith("linux") and shutil.which("taskset"):
-        pin_cpu = args.pin_cpu
-        if pin_cpu is None and hasattr(os, "sched_getaffinity"):
-            allowed = sorted(os.sched_getaffinity(0))
-            pin_cpu = str(allowed[min(2, len(allowed) - 1)])
-        if pin_cpu is not None:
-            pin_prefix = ["taskset", "-c", str(pin_cpu)]
-            affinity_label = str(pin_cpu)
 
     run_dir = stage_run(destination)
     raw_dir = run_dir / "raw"

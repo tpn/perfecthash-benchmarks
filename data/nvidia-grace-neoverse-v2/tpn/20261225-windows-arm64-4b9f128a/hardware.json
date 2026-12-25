@@ -1,0 +1,13 @@
+{
+  "platform_slug": "nvidia-grace-neoverse-v2",
+  "cpu_model": "NVIDIA Grace (ARM Neoverse-V2)",
+  "os": "Windows",
+  "arch": "arm64",
+  "logical_cpus": 72,
+  "physical_cpus": 72,
+  "page_size_bytes": 4096,
+  "l3_cache_bytes": 119537664,
+  "l1d_cache_bytes": 65536,
+  "l2_cache_bytes": 1048576,
+  "cache_scope": "Windows cache records for the pinned logical processor"
+}

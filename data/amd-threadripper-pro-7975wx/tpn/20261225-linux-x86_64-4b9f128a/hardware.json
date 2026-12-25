@@ -1,0 +1,16 @@
+{
+  "platform_slug": "amd-threadripper-pro-7975wx",
+  "cpu_model": "AMD Ryzen Threadripper PRO 7975WX",
+  "os": "Linux",
+  "arch": "x86_64",
+  "logical_cpus": 64,
+  "l1d_cache_bytes": 32768,
+  "l2_cache_bytes": 1048576,
+  "l3_cache_bytes": 33554432,
+  "max_clock_mhz": 5356.178,
+  "page_size_bytes": 4096,
+  "cache_scope": "Linux cache records for the pinned logical processor",
+  "governor": "powersave",
+  "energy_performance_preference": "power",
+  "scaling_max_mhz": 4500.0
+}

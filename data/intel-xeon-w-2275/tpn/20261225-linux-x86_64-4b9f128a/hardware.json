@@ -1,0 +1,16 @@
+{
+  "platform_slug": "intel-xeon-w-2275",
+  "cpu_model": "Intel Xeon W-2275",
+  "os": "Linux",
+  "arch": "x86_64",
+  "logical_cpus": 28,
+  "l1d_cache_bytes": 32768,
+  "l2_cache_bytes": 1048576,
+  "l3_cache_bytes": 20185088,
+  "max_clock_mhz": 4600.0,
+  "page_size_bytes": 4096,
+  "cache_scope": "Linux cache records for the pinned logical processor",
+  "governor": "powersave",
+  "energy_performance_preference": "balance_performance",
+  "scaling_max_mhz": 4600.0
+}

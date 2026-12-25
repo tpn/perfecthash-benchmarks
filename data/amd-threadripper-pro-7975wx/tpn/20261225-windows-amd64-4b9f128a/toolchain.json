@@ -1,0 +1,264 @@
+{
+  "schema_version": 2,
+  "perfecthash_source": {
+    "repo_url": "https://github.com/tpn/perfecthash.git",
+    "requested_ref": "4b9f128ae7c4578dacff03708f8b33682287d42c",
+    "git_commit": "4b9f128ae7c4578dacff03708f8b33682287d42c",
+    "git_short_commit": "4b9f128a",
+    "git_describe": "v0.74.0-1400-g4b9f128a",
+    "git_commit_utc": "2026-12-25T07:51:15-08:00",
+    "applied_patches": []
+  },
+  "benchmarks_repo_commit": "10d35c5895f6584ecdbc0f8e09ad5230ef8bbb35",
+  "compilers_and_tools": {
+    "c_compiler": "clang version 21.1.8",
+    "cxx_compiler": "clang version 21.1.8",
+    "rust_compiler": null,
+    "rust_verbose": null,
+    "cmake": "cmake version 4.2.1",
+    "ninja": "1.13.2",
+    "llvm_cmake_dir": "<llvm_dir>",
+    "llvm_mcjit_enabled": true,
+    "cmake_c_compiler": "C/C++ Optimizing Compiler Version 19.52.37029 for x64",
+    "python": "Python 3.14.2 (CPython)",
+    "llvm_setup": "Installed LLVM-C library with matching LLVM-C headers and native x86 target definitions",
+    "visual_studio_environment": "Visual Studio 2026 for core and Visual Studio 2022 for AOT"
+  },
+  "cmake_configuration": {
+    "configure_cmd": [
+      "cmake",
+      "-G",
+      "Ninja",
+      "-S",
+      "<ph_src>",
+      "-B",
+      "<ph_build>",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DPERFECTHASH_USE_CUDA=OFF",
+      "-DPERFECTHASH_BUILD_EXES=OFF",
+      "-DPERFECTHASH_ENABLE_TESTS=OFF",
+      "-DPERFECTHASH_ENABLE_INSTALL=OFF",
+      "-DPERFECTHASH_STATIC_LLVM=OFF",
+      "-DPERFECTHASH_ENABLE_NATIVE_ARCH=OFF",
+      "-DPH_BENCH_HARNESS_DIR=<harness>",
+      "-DPython3_EXECUTABLE=<python>",
+      "-DCMAKE_C_COMPILER=cl",
+      "-DCMAKE_CXX_COMPILER=cl",
+      "-DPERFECTHASH_ENABLE_LLVM=ON",
+      "-DLLVM_DIR=<llvm_dir>"
+    ],
+    "build_cmd": [
+      "cmake",
+      "--build",
+      "<ph_build>",
+      "--config",
+      "Release",
+      "--parallel",
+      "6",
+      "--target",
+      "PerfectHashOnline",
+      "extra",
+      "online"
+    ],
+    "llvm_build_cmd": [
+      "cmake",
+      "--build",
+      "<ph_build>",
+      "--config",
+      "Release",
+      "--parallel",
+      "4",
+      "--target",
+      "PerfectHashLLVM"
+    ],
+    "sample_target_compile_commands": {
+      "extra.c": "cl.exe /nologo -DNDEBUG -DPERFECT_HASH_BUILD_CONFIG=\\\"Release\\\" -DPERFECT_HASH_CMAKE -DPERFECT_HASH_ONLINE_JIT_STATIC -DPERFECT_HASH_ONLINE_RAWDOG_STATIC -DPH_COMPILER_MSVC -DPH_HAS_EMBEDDED_ERROR_STRINGS -DPH_HAS_LLVM -DPH_HAS_PERFECTHASH_ASM -DPH_HAS_RAWDOG_JIT -DPH_HAS_RAWDOG_JIT_BLOBS -DPH_ONLINE_CORE_ONLY -DPH_ONLINE_ONLY -DPH_RAWDOG_MSR_ONLY -DPH_RAWDOG_X64 -DPH_USE_LLVMLIB -DPH_WINDOWS -DUNICODE -D_CRT_SECURE_NO_WARNINGS -D_PERFECT_HASH_INTERNAL_BUILD -D_UNICODE -D_WINDOWS -I<harness>\\extra -I<ph_src>\\src\\PerfectHash -I<ph_build>\\src\\PerfectHash\\mc -I<ph_build>\\src\\PerfectHash -I<ph_src>\\include -I<ph_src>\\include\\PerfectHash -I<ph_src>\\src /DWIN32 /D_WINDOWS /O2 /Ob2 /DNDEBUG -std:c11 -MD /FoCMakeFiles\\extra.dir\\<harness>\\extra\\extra.c.obj /FdCMakeFiles\\extra.dir\\ /FS -c <harness>\\extra\\extra.c",
+      "online.cpp": "cl.exe /nologo /TP -DNDEBUG -DPERFECT_HASH_BUILD_CONFIG=\\\"Release\\\" -DPERFECT_HASH_CMAKE -DPERFECT_HASH_ONLINE_JIT_STATIC -DPERFECT_HASH_ONLINE_RAWDOG_STATIC -DPH_COMPILER_MSVC -DPH_HAS_LLVM -DPH_WINDOWS -DUNICODE -D_UNICODE -D_WINDOWS -I<ph_src>\\include -I<ph_src>\\include\\PerfectHash -I<ph_src>\\src /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -std:c++17 -MD /FoCMakeFiles\\online.dir\\<harness>\\online.cpp.obj /FdCMakeFiles\\online.dir\\ /FS -c <harness>\\online.cpp",
+      "meta.c": "cl.exe /nologo -DNDEBUG -DPERFECT_HASH_BUILD_CONFIG=\\\"Release\\\" -DPERFECT_HASH_CMAKE -DPERFECT_HASH_ONLINE_JIT_STATIC -DPERFECT_HASH_ONLINE_RAWDOG_STATIC -DPH_COMPILER_MSVC -DPH_HAS_LLVM -DPH_WINDOWS -DUNICODE -D_UNICODE -D_WINDOWS -DNDEBUG -DPERFECT_HASH_BUILD_CONFIG=\\\"Release\\\" -DPERFECT_HASH_CMAKE -DPERFECT_HASH_ONLINE_JIT_STATIC -DPERFECT_HASH_ONLINE_RAWDOG_STATIC -DPH_COMPILER_MSVC -DPH_HAS_EMBEDDED_ERROR_STRINGS -DPH_HAS_LLVM -DPH_HAS_PERFECTHASH_ASM -DPH_HAS_RAWDOG_JIT -DPH_HAS_RAWDOG_JIT_BLOBS -DPH_ONLINE_CORE_ONLY -DPH_ONLINE_ONLY -DPH_RAWDOG_MSR_ONLY -DPH_RAWDOG_X64 -DPH_USE_LLVMLIB -DPH_WINDOWS -DUNICODE -D_PERFECT_HASH_INTERNAL_BUILD -D_UNICODE -D_WINDOWS -I<ph_src>\\src -I<ph_src>\\src\\PerfectHash -I<ph_build>\\src\\PerfectHash\\mc -I<ph_build>\\src\\PerfectHash -I<ph_src>\\include -I<ph_src>\\include\\PerfectHash -I<ph_src>\\include -I<ph_src>\\include\\PerfectHash -I<ph_src>\\src /DWIN32 /D_WINDOWS /O2 /Ob2 /DNDEBUG -std:c11 -MD /FoCMakeFiles\\online.dir\\<harness>\\meta.c.obj /FdCMakeFiles\\online.dir\\ /FS -c <harness>\\meta.c",
+      "Graph.c": "cl.exe /nologo -DNDEBUG -DPERFECT_HASH_BUILD_CONFIG=\\\"Release\\\" -DPERFECT_HASH_CMAKE -DPERFECT_HASH_ONLINE_JIT_STATIC -DPERFECT_HASH_ONLINE_RAWDOG_STATIC -DPH_COMPILER_MSVC -DPH_HAS_EMBEDDED_ERROR_STRINGS -DPH_HAS_LLVM -DPH_HAS_PERFECTHASH_ASM -DPH_HAS_RAWDOG_JIT -DPH_HAS_RAWDOG_JIT_BLOBS -DPH_ONLINE_CORE_ONLY -DPH_ONLINE_ONLY -DPH_RAWDOG_MSR_ONLY -DPH_RAWDOG_X64 -DPH_USE_LLVMLIB -DPH_WINDOWS -DUNICODE -D_PERFECT_HASH_INTERNAL_BUILD -D_UNICODE -D_WINDOWS -I<ph_build>\\src\\PerfectHash\\mc -I<ph_build>\\src\\PerfectHash -I<ph_src>\\include -I<ph_src>\\include\\PerfectHash -I<ph_src>\\src /DWIN32 /D_WINDOWS /O2 /Ob2 /DNDEBUG -std:c11 -MD /Gz /TC /FAcs /Fa<ph_build>\\src\\PerfectHash\\asm\\PerfectHashOnlineCoreStatic\\ /WX /Wall /FC /GS- /Zi /Fosrc\\PerfectHash\\CMakeFiles\\PerfectHashOnlineCoreStatic.dir\\Graph.c.obj /Fdsrc\\PerfectHash\\CMakeFiles\\PerfectHashOnlineCoreStatic.dir\\PerfectHashOnlineCoreStatic.pdb /FS -c <ph_src>\\src\\PerfectHash\\Graph.c",
+      "GraphNeon.cpp": "cl.exe /nologo /TP -DNDEBUG -DPERFECT_HASH_BUILD_CONFIG=\\\"Release\\\" -DPERFECT_HASH_CMAKE -DPERFECT_HASH_ONLINE_JIT_STATIC -DPERFECT_HASH_ONLINE_RAWDOG_STATIC -DPH_COMPILER_MSVC -DPH_HAS_EMBEDDED_ERROR_STRINGS -DPH_HAS_LLVM -DPH_HAS_PERFECTHASH_ASM -DPH_HAS_RAWDOG_JIT -DPH_HAS_RAWDOG_JIT_BLOBS -DPH_ONLINE_CORE_ONLY -DPH_ONLINE_ONLY -DPH_RAWDOG_MSR_ONLY -DPH_RAWDOG_X64 -DPH_USE_LLVMLIB -DPH_WINDOWS -DUNICODE -D_PERFECT_HASH_INTERNAL_BUILD -D_UNICODE -D_WINDOWS -I<ph_build>\\src\\PerfectHash\\mc -I<ph_build>\\src\\PerfectHash -I<ph_src>\\include -I<ph_src>\\include\\PerfectHash -I<ph_src>\\src /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -std:c++17 -MD /Gz /FAcs /Fa<ph_build>\\src\\PerfectHash\\asm\\PerfectHashOnlineCoreStatic\\ /WX /Wall /FC /GS- /Zi /EHs-c- /GR- /Zc:threadSafeInit- /Fosrc\\PerfectHash\\CMakeFiles\\PerfectHashOnlineCoreStatic.dir\\GraphNeon.cpp.obj /Fdsrc\\PerfectHash\\CMakeFiles\\PerfectHashOnlineCoreStatic.dir\\PerfectHashOnlineCoreStatic.pdb /FS -c <ph_src>\\src\\PerfectHash\\GraphNeon.cpp",
+      "PerfectHashOnlineJit.c": "cl.exe /nologo -DNDEBUG -DPERFECT_HASH_BUILD_CONFIG=\\\"Release\\\" -DPERFECT_HASH_CMAKE -DPERFECT_HASH_ONLINE_JIT_STATIC -DPERFECT_HASH_ONLINE_RAWDOG_STATIC -DPH_COMPILER_MSVC -DPH_HAS_EMBEDDED_ERROR_STRINGS -DPH_HAS_LLVM -DPH_HAS_PERFECTHASH_ASM -DPH_HAS_RAWDOG_JIT -DPH_HAS_RAWDOG_JIT_BLOBS -DPH_ONLINE_CORE_ONLY -DPH_ONLINE_ONLY -DPH_RAWDOG_MSR_ONLY -DPH_RAWDOG_X64 -DPH_USE_LLVMLIB -DPH_WINDOWS -DUNICODE -D_PERFECT_HASH_INTERNAL_BUILD -D_UNICODE -D_WINDOWS -I<ph_build>\\src\\PerfectHash\\mc -I<ph_build>\\src\\PerfectHash -I<ph_src>\\include -I<ph_src>\\include\\PerfectHash -I<ph_src>\\src /DWIN32 /D_WINDOWS /O2 /Ob2 /DNDEBUG -std:c11 -MD /Gz /TC /FAcs /Fa<ph_build>\\src\\PerfectHash\\asm\\PerfectHashOnlineCoreStatic\\ /WX /Wall /FC /GS- /Zi /Fosrc\\PerfectHash\\CMakeFiles\\PerfectHashOnlineCoreStatic.dir\\PerfectHashOnlineJit.c.obj /Fdsrc\\PerfectHash\\CMakeFiles\\PerfectHashOnlineCoreStatic.dir\\PerfectHashOnlineCoreStatic.pdb /FS -c <ph_src>\\src\\PerfectHash\\PerfectHashOnlineJit.c",
+      "PilotMphf.cpp": "cl.exe /nologo /TP -DNDEBUG -DPERFECT_HASH_BUILD_CONFIG=\\\"Release\\\" -DPERFECT_HASH_CMAKE -DPERFECT_HASH_ONLINE_JIT_STATIC -DPERFECT_HASH_ONLINE_RAWDOG_STATIC -DPH_COMPILER_MSVC -DPH_HAS_EMBEDDED_ERROR_STRINGS -DPH_HAS_LLVM -DPH_HAS_PERFECTHASH_ASM -DPH_HAS_RAWDOG_JIT -DPH_HAS_RAWDOG_JIT_BLOBS -DPH_ONLINE_CORE_ONLY -DPH_ONLINE_ONLY -DPH_RAWDOG_MSR_ONLY -DPH_RAWDOG_X64 -DPH_USE_LLVMLIB -DPH_WINDOWS -DUNICODE -D_PERFECT_HASH_INTERNAL_BUILD -D_UNICODE -D_WINDOWS -I<ph_build>\\src\\PerfectHash\\mc -I<ph_build>\\src\\PerfectHash -I<ph_src>\\include -I<ph_src>\\include\\PerfectHash -I<ph_src>\\src /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -std:c++17 -MD /Gz /FAcs /Fa<ph_build>\\src\\PerfectHash\\asm\\PerfectHashOnlineCoreStatic\\ /WX /Wall /FC /GS- /Zi /EHs-c- /GR- /Zc:threadSafeInit- /Fosrc\\PerfectHash\\CMakeFiles\\PerfectHashOnlineCoreStatic.dir\\PilotMphf.cpp.obj /Fdsrc\\PerfectHash\\CMakeFiles\\PerfectHashOnlineCoreStatic.dir\\PerfectHashOnlineCoreStatic.pdb /FS -c <ph_src>\\src\\PerfectHash\\PilotMphf.cpp",
+      "GraphAvx.cpp": "cl.exe /nologo /TP -DNDEBUG -DPERFECT_HASH_BUILD_CONFIG=\\\"Release\\\" -DPERFECT_HASH_CMAKE -DPERFECT_HASH_ONLINE_JIT_STATIC -DPERFECT_HASH_ONLINE_RAWDOG_STATIC -DPH_COMPILER_MSVC -DPH_HAS_EMBEDDED_ERROR_STRINGS -DPH_HAS_LLVM -DPH_HAS_PERFECTHASH_ASM -DPH_HAS_RAWDOG_JIT -DPH_HAS_RAWDOG_JIT_BLOBS -DPH_ONLINE_CORE_ONLY -DPH_ONLINE_ONLY -DPH_RAWDOG_MSR_ONLY -DPH_RAWDOG_X64 -DPH_USE_LLVMLIB -DPH_WINDOWS -DUNICODE -D_PERFECT_HASH_INTERNAL_BUILD -D_UNICODE -D_WINDOWS -I<ph_build>\\src\\PerfectHash\\mc -I<ph_build>\\src\\PerfectHash -I<ph_src>\\include -I<ph_src>\\include\\PerfectHash -I<ph_src>\\src /DWIN32 /D_WINDOWS /EHsc /O2 /Ob2 /DNDEBUG -std:c++17 -MD /Gz /FAcs /Fa<ph_build>\\src\\PerfectHash\\asm\\PerfectHashOnlineCoreStatic\\ /WX /Wall /FC /GS- /Zi /EHs-c- /GR- /Zc:threadSafeInit- /Fosrc\\PerfectHash\\CMakeFiles\\PerfectHashOnlineCoreStatic.dir\\GraphAvx.cpp.obj /Fdsrc\\PerfectHash\\CMakeFiles\\PerfectHashOnlineCoreStatic.dir\\PerfectHashOnlineCoreStatic.pdb /FS -c <ph_src>\\src\\PerfectHash\\GraphAvx.cpp",
+      "ChmOnline01RawDog.c": "cl.exe /nologo -DNDEBUG -DPERFECT_HASH_BUILD_CONFIG=\\\"Release\\\" -DPERFECT_HASH_CMAKE -DPERFECT_HASH_ONLINE_JIT_STATIC -DPERFECT_HASH_ONLINE_RAWDOG_STATIC -DPH_COMPILER_MSVC -DPH_HAS_EMBEDDED_ERROR_STRINGS -DPH_HAS_LLVM -DPH_HAS_PERFECTHASH_ASM -DPH_HAS_RAWDOG_JIT -DPH_HAS_RAWDOG_JIT_BLOBS -DPH_ONLINE_CORE_ONLY -DPH_ONLINE_ONLY -DPH_RAWDOG_MSR_ONLY -DPH_RAWDOG_X64 -DPH_USE_LLVMLIB -DPH_WINDOWS -DUNICODE -D_PERFECT_HASH_INTERNAL_BUILD -D_UNICODE -D_WINDOWS -I<ph_build>\\src\\PerfectHash\\mc -I<ph_build>\\src\\PerfectHash -I<ph_src>\\include -I<ph_src>\\include\\PerfectHash -I<ph_src>\\src /DWIN32 /D_WINDOWS /O2 /Ob2 /DNDEBUG -std:c11 -MD /Gz /TC /FAcs /Fa<ph_build>\\src\\PerfectHash\\asm\\PerfectHashOnlineCoreStatic\\ /WX /Wall /FC /GS- /Zi /Fosrc\\PerfectHash\\CMakeFiles\\PerfectHashOnlineCoreStatic.dir\\ChmOnline01RawDog.c.obj /Fdsrc\\PerfectHash\\CMakeFiles\\PerfectHashOnlineCoreStatic.dir\\PerfectHashOnlineCoreStatic.pdb /FS -c <ph_src>\\src\\PerfectHash\\ChmOnline01RawDog.c"
+    }
+  },
+  "aot_compilations": {
+    "C": {
+      "file": "liblookup.dll",
+      "compiler": "clang version 21.1.8",
+      "cmd": [
+        "clang",
+        "-std=c11",
+        "-O3",
+        "-march=native",
+        "-shared",
+        "-I",
+        "<tmp>",
+        "<harness_aot>\\lookup.c",
+        "-o",
+        "<aot_build>\\liblookup.dll"
+      ],
+      "compile_unit_us": 910328.6
+    },
+    "Native": {
+      "file": "cpp-native.exe",
+      "compiler": "clang version 21.1.8",
+      "cmd": [
+        "clang++",
+        "-std=c++17",
+        "-O3",
+        "-march=native",
+        "-I",
+        "<tmp>",
+        "-I",
+        "<fixtures>",
+        "<harness_aot>\\driver.cpp",
+        "-o",
+        "<aot_build>\\cpp-native.exe"
+      ],
+      "compile_unit_us": 4613094.3
+    },
+    "Portable": {
+      "file": "cpp-portable.exe",
+      "compiler": "clang version 21.1.8",
+      "cmd": [
+        "clang++",
+        "-std=c++17",
+        "-O3",
+        "-DAOT_PORTABLE",
+        "-I",
+        "<tmp>",
+        "-I",
+        "<fixtures>",
+        "<harness_aot>\\driver.cpp",
+        "-o",
+        "<aot_build>\\cpp-portable.exe"
+      ],
+      "compile_unit_us": 1847431.4
+    },
+    "ScalarStore": {
+      "file": "cpp-scalarstore.exe",
+      "compiler": "clang version 21.1.8",
+      "cmd": [
+        "clang++",
+        "-std=c++17",
+        "-O3",
+        "-march=native",
+        "-DAOT_SCALAR_STORE",
+        "-fno-tree-vectorize",
+        "-fno-slp-vectorize",
+        "-I",
+        "<tmp>",
+        "-I",
+        "<fixtures>",
+        "<harness_aot>\\driver.cpp",
+        "-o",
+        "<aot_build>\\cpp-scalarstore.exe"
+      ],
+      "compile_unit_us": 1916779.4
+    }
+  },
+  "benchmark_invocations": {
+    "runner_argv": [
+      "bench/scripts/windows_fleet.py",
+      "--github-user",
+      "tpn",
+      "--pin-cpu",
+      "10",
+      "--platform-slug",
+      "amd-threadripper-pro-7975wx",
+      "--cpu-name",
+      "AMD Ryzen Threadripper PRO 7975WX",
+      "--perfecthash-ref",
+      "4b9f128ae7c4578dacff03708f8b33682287d42c",
+      "--extra-cmake-arg=-DCMAKE_C_COMPILER=cl",
+      "--extra-cmake-arg=-DCMAKE_CXX_COMPILER=cl",
+      "--extra-cmake-arg=-DPERFECTHASH_ENABLE_LLVM=ON"
+    ],
+    "cpu_pinning_prefix": [],
+    "affinity": "0:10",
+    "aot_stage_cmd": [
+      "<python>",
+      "-B",
+      "<harness>\\aot\\run.py",
+      "<fixtures>",
+      "<aot_build>"
+    ],
+    "online_rawdog_stage_cmd": [
+      "<ph_build>/bin/online.exe",
+      "<fixtures>",
+      "0",
+      "39",
+      "raw"
+    ],
+    "online_llvm_stage_cmd": [
+      "<ph_build>/bin/online.exe",
+      "<fixtures>",
+      "0",
+      "39",
+      "llvm"
+    ],
+    "extra_stage_cmd": [
+      "<ph_build>/bin/extra.exe",
+      "bench",
+      "<fixtures>"
+    ],
+    "windows_cpu": {
+      "qos": "high",
+      "required_min_mhz": null,
+      "rows": 751,
+      "samples": 6759,
+      "observed_cpus": [
+        "0:10"
+      ],
+      "min_mhz": 4001,
+      "max_mhz": 4001,
+      "missing_mhz_readings": 0,
+      "below_max_readings": 0,
+      "samples_with_cpu_change": 0,
+      "samples_with_mhz_change": 0
+    },
+    "online_api_parameters": {
+      "deterministic_rng_seed": "0x2021050819811025",
+      "max_concurrency": 1,
+      "create_flags_tested": {
+        "0x04": "ClassicPow2 16-bit (PH_ONLINE_JIT_CREATE_FLAG_KEYS_ARE_SORTED)",
+        "0x0C": "ClassicPow2 32-bit (KEYS_ARE_SORTED | NO_ASSIGNED16)",
+        "0x24": "BipartiteFastRange 16-bit (KEYS_ARE_SORTED | FASTRANGE/BIPARTITE)",
+        "0x2C": "BipartiteFastRange 32-bit (KEYS_ARE_SORTED | NO_ASSIGNED16 | FASTRANGE/BIPARTITE)"
+      },
+      "compile_flags": "PH_ONLINE_JIT_COMPILE_FLAG_STRICT_VECTOR_WIDTH",
+      "vector_widths_tested": [
+        1,
+        4,
+        8,
+        16
+      ],
+      "timing_protocol": "1 warmup sample + 9 timed samples of 8 full passes per sample (248,128 queries/sample at N=31,016)"
+    },
+    "runner_note": "Local wrapper around scripts/run_benchmark.py with separate build and timing phases. Both source archives were checked before extraction. The same harness drivers and flags can be used with scripts/run_benchmark.py.",
+    "runner_sha256": "0d80e5746abef954e076aa513678747adceb849f03336cf48f1f6e12563b29c5",
+    "source_archive_sha256": "f5156fb744d49233cb23662a632ce7219feb911a80bfce0b48bcb90180854726",
+    "harness_archive_sha256": "5072610bed32c74943a93f1e31a91685dba5859b6168997723a56f30807c4b08",
+    "equivalent_replay_argv": [
+      "python3",
+      "scripts/run_benchmark.py",
+      "--github-user",
+      "tpn",
+      "--pin-cpu",
+      "10",
+      "--platform-slug",
+      "amd-threadripper-pro-7975wx",
+      "--cpu-name",
+      "AMD Ryzen Threadripper PRO 7975WX",
+      "--perfecthash-ref",
+      "4b9f128ae7c4578dacff03708f8b33682287d42c",
+      "--extra-cmake-arg=-DCMAKE_C_COMPILER=cl",
+      "--extra-cmake-arg=-DCMAKE_CXX_COMPILER=cl",
+      "--extra-cmake-arg=-DPERFECTHASH_ENABLE_LLVM=ON"
+    ],
+    "replay_notes": "Replay on the recorded target in a matching compiler environment. Use a Visual Studio developer command prompt with Clang available for AOT and select the recorded Windows processor group."
+  }
+}

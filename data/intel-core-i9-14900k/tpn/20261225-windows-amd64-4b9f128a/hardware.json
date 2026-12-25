@@ -1,0 +1,15 @@
+{
+  "platform_slug": "intel-core-i9-14900k",
+  "cpu_model": "Intel Core i9-14900K",
+  "os": "Windows",
+  "arch": "amd64",
+  "logical_cpus": 32,
+  "physical_cpus": 24,
+  "performance_cores": 8,
+  "efficiency_cores": 16,
+  "page_size_bytes": 4096,
+  "l3_cache_bytes": 37748736,
+  "l1d_cache_bytes": 49152,
+  "l2_cache_bytes": 2097152,
+  "cache_scope": "Windows cache records for the pinned logical processor"
+}

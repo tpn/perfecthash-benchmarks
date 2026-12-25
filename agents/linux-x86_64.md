@@ -54,4 +54,13 @@ Install missing packages:
 python3 scripts/run_benchmark.py --github-user <github-username>
 ```
 
+Local runs default to native tuning for both the PerfectHash libraries and AOT
+code. The C Portable tiers name the implementation and can use host-specific
+instructions. To replay a portable library build, add
+`--extra-cmake-arg=-DPERFECTHASH_ENABLE_NATIVE_ARCH=OFF`.
+A non-native `--aot-cpu` leaves library tuning off by default. To select a
+specific library target, pass matching C and C++ flags through
+`--extra-cmake-arg`. Compare the recorded `toolchain.json` compile commands
+before attributing timing differences to a change in source.
+
 Then validate and open your PR following [`agents/submission-and-privacy.md`](submission-and-privacy.md).
