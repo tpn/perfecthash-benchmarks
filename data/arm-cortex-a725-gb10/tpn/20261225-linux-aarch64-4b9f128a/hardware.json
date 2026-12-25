@@ -1,0 +1,18 @@
+{
+  "platform_slug": "arm-cortex-a725-gb10",
+  "cpu_model": "ARM Cortex-A725 (GB10)",
+  "os": "Linux",
+  "arch": "aarch64",
+  "logical_cpus": 20,
+  "l1d_cache_bytes": 65536,
+  "l2_cache_bytes": 524288,
+  "l3_cache_bytes": 8388608,
+  "max_clock_mhz": 2808.0,
+  "page_size_bytes": 4096,
+  "performance_cores": 10,
+  "efficiency_cores": 10,
+  "physical_cpus": 20,
+  "cache_scope": "Linux cache records for the pinned logical processor",
+  "governor": "performance",
+  "scaling_max_mhz": 2808.0
+}

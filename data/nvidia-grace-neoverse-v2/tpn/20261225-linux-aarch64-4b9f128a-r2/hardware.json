@@ -1,0 +1,12 @@
+{
+  "platform_slug": "nvidia-grace-neoverse-v2",
+  "cpu_model": "NVIDIA Grace (ARM Neoverse-V2)",
+  "os": "Linux",
+  "arch": "aarch64",
+  "logical_cpus": 72,
+  "l1d_cache_bytes": 65536,
+  "l2_cache_bytes": 1048576,
+  "l3_cache_bytes": 119537664,
+  "max_clock_mhz": 3330.0,
+  "page_size_bytes": 65536
+}

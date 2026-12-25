@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "platform_slug": "nvidia-grace-neoverse-v2",
+  "cpu_display": "NVIDIA Grace (ARM Neoverse-V2)",
+  "os": "Windows",
+  "arch": "arm64",
+  "affinity": "0:34",
+  "github_user": "tpn",
+  "submitted_utc": "2026-12-25T16:48:04Z",
+  "perfecthash_commit": "4b9f128ae7c4578dacff03708f8b33682287d42c",
+  "perfecthash_short_commit": "4b9f128a",
+  "perfecthash_applied_patches": [],
+  "benchmarks_repo_commit": "10d35c5895f6584ecdbc0f8e09ad5230ef8bbb35",
+  "manifest_sha256": "81a70af4852193c36fa0b804c79d3ca028c27e2101f2b2ff00e866e3512c5795",
+  "cxx_compiler": "clang version 23.1.6 (https://github.com/llvm/llvm-project 5b10d2d74929eae78912771222c9855af97496f4)",
+  "rust_compiler": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "llvm_mcjit_enabled": true,
+  "measured_rows": 751
+}

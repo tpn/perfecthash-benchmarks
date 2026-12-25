@@ -1,0 +1,12 @@
+{
+  "platform_slug": "intel-xeon-6980p",
+  "cpu_model": "Intel Xeon 6980P",
+  "os": "Linux",
+  "arch": "x86_64",
+  "logical_cpus": 512,
+  "l1d_cache_bytes": 49152,
+  "l2_cache_bytes": 2097152,
+  "l3_cache_bytes": 528482304,
+  "max_clock_mhz": 3900.0,
+  "page_size_bytes": 4096
+}

@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "platform_slug": "amd-epyc-9575f",
+  "cpu_display": "AMD EPYC 9575F",
+  "os": "Linux",
+  "arch": "x86_64",
+  "affinity": "2",
+  "github_user": "tpn",
+  "submitted_utc": "2026-12-25T16:49:31Z",
+  "perfecthash_commit": "4b9f128ae7c4578dacff03708f8b33682287d42c",
+  "perfecthash_short_commit": "4b9f128a",
+  "perfecthash_applied_patches": [],
+  "benchmarks_repo_commit": "10d35c5895f6584ecdbc0f8e09ad5230ef8bbb35",
+  "manifest_sha256": "81a70af4852193c36fa0b804c79d3ca028c27e2101f2b2ff00e866e3512c5795",
+  "cxx_compiler": "c++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+  "rust_compiler": null,
+  "llvm_mcjit_enabled": true,
+  "measured_rows": 751
+}
