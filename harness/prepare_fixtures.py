@@ -151,30 +151,19 @@ def solve_one(lib_path: Path, out_dir: Path, ph_repo: Path, expected_entry: dict
     lib.PhOnlineJitClose(ctx)
 
 
-def pilot_fixtures_ready(out_dir: Path) -> bool:
-    # extra.c writes each table after its keys. The first three key sets
-    # come from CHM, while prepare generates the two larger arrays itself.
-    header = struct.Struct("<5Q")
-    for name, count in (("c00", 31_016), ("c24", 31_016), ("c36", 100_000),
-                        ("p1m", 1_000_000), ("p10m", 10_000_000)):
-        keys = out_dir / f"{name}.keys"
-        pilot = out_dir / f"{name}.pilot"
-        if not keys.is_file() or not pilot.is_file():
-            return False
-        key_info = keys.stat()
-        pilot_info = pilot.stat()
-        if (key_info.st_size != 4 * count or pilot_info.st_size < header.size
-                or key_info.st_mtime_ns > pilot_info.st_mtime_ns):
-            return False
-        # LoadPilot reads the header, one byte per bucket and four per
-        # remap entry. The native driver still verifies the permutation.
-        with pilot.open("rb") as stream:
-            n, _, parts, buckets, slots = header.unpack(stream.read(header.size))
-        if n != count or not 0 < parts * buckets <= n or not n < parts * slots < 2 * n:
-            return False
-        if pilot_info.st_size != header.size + parts * buckets + 4 * (parts * slots - n):
-            return False
-    return True
+def pilot_manifest(out_dir: Path, harness_dir: Path, extra_bin: Path) -> bytes:
+    # The runner knows the solver revision. Standalone invocations can
+    # identify the statically linked generator by its binary instead.
+    revision = os.environ.get("PH_BENCH_PERFECTHASH_COMMIT")
+    files = [harness_dir / "extra/extra.c"]
+    if not revision:
+        files.append(extra_bin)
+    # The first three key files come from CHM. extra prepares the other
+    # two key files and all five tables.
+    for name in ("c00", "c24", "c36", "p1m", "p10m"):
+        files.extend((out_dir / f"{name}.keys", out_dir / f"{name}.pilot"))
+    digests = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+    return json.dumps({"revision": revision, "sha256": digests}, sort_keys=True).encode()
 
 
 def main() -> None:
@@ -224,14 +213,20 @@ def main() -> None:
     else:
         print(f"All {len(manifest)} CHM fixtures in {out_dir} already verified against SHA-256 manifest.", file=sys.stderr, flush=True)
 
-    if not pilot_fixtures_ready(out_dir):
-        extra_bin = extra_bin or find_extra_binary(harness_dir, build)
+    extra_bin = extra_bin or find_extra_binary(harness_dir, build)
+    stamp = out_dir / "compact-pilot.json"
+    try:
+        cached = stamp.read_bytes() == pilot_manifest(out_dir, harness_dir, extra_bin)
+    except FileNotFoundError:
+        cached = False
+    if not cached:
         print("Preparing 5 deterministic CompactPilot fixtures ...", file=sys.stderr, flush=True)
         env = dict(os.environ)
         lib_dir = str(lib_path.parent)
         env["LD_LIBRARY_PATH"] = lib_dir + os.pathsep + env.get("LD_LIBRARY_PATH", "")
         env["DYLD_LIBRARY_PATH"] = lib_dir + os.pathsep + env.get("DYLD_LIBRARY_PATH", "")
         subprocess.run([str(extra_bin), "prepare", str(out_dir)], check=True, env=env)
+        stamp.write_bytes(pilot_manifest(out_dir, harness_dir, extra_bin))
 
 
 if __name__ == "__main__":

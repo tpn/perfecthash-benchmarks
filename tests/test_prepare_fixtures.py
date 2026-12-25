@@ -4,7 +4,7 @@
 import io
 import os
 from pathlib import Path
-import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -24,39 +24,52 @@ class PilotCacheTests(unittest.TestCase):
             (root / "manifest").mkdir()
             (root / "manifest/manifest.json").write_text("[]")
             (root / "manifest/cases.txt").write_text("")
-            (root / "benchmark-targets.txt").write_text("online\nextra\nlib\n\n")
-            for name, count in (("c00", 31_016), ("c24", 31_016), ("c36", 100_000),
-                                ("p1m", 1_000_000), ("p10m", 10_000_000)):
-                with (out / f"{name}.keys").open("wb") as keys:
-                    keys.truncate(4 * count)
-                # One bucket and one remap entry, just enough to check size.
-                table = struct.pack("<5Q", count, 1, 1, 1, count + 1) + bytes(5)
-                (out / f"{name}.pilot").write_bytes(table)
+            driver = root / "driver"
+            driver.write_bytes(b"binary")
+            (root / "benchmark-targets.txt").write_text(f"online\n{driver}\nlib\n\n", encoding="utf-8")
+            source = root / "extra/extra.c"
+            source.parent.mkdir()
+            source.write_bytes(b"source")
+            for name in ("c00", "c24", "c36"):
+                (out / f"{name}.keys").write_bytes(b"input")
+
+            def prepare(cmd, **kwargs):
+                self.assertEqual(cmd, [str(driver), "prepare", str(out)])
+                for name in ("c00", "c24", "c36", "p1m", "p10m"):
+                    (out / f"{name}.pilot").write_bytes(b"pilot")
+                for name in ("p1m", "p10m"):
+                    (out / f"{name}.keys").write_bytes(b"keys")
 
             argv = ["prepare_fixtures.py", str(root), str(root), str(out)]
             with (patch.object(fixtures, "__file__", str(root / argv[0])),
                   patch.object(sys, "argv", argv), patch.object(sys, "stderr", io.StringIO()),
-                  patch.object(fixtures.subprocess, "run") as run):
-                fixtures.main()
-                run.assert_not_called()
+                  patch.dict(os.environ, PH_BENCH_PERFECTHASH_COMMIT="a" * 40),
+                  patch.object(fixtures.subprocess, "run", side_effect=prepare) as run):
+                def check_rebuild():
+                    run.reset_mock()
+                    fixtures.main()
+                    fixtures.main()
+                    run.assert_called_once()
+
+                check_rebuild()
                 for path in [*out.glob("*.pilot"), out / "p1m.keys", out / "p10m.keys"]:
                     with self.subTest(missing=path.name):
-                        hidden = path.rename(path.with_suffix(".missing"))
-                        fixtures.main()
-                        run.assert_called_once()
-                        self.assertEqual(run.call_args.args[0], ["extra", "prepare", str(out)])
-                        run.reset_mock()
-                        hidden.rename(path)
+                        path.unlink()
+                        check_rebuild()
 
-            pilot = out / "p10m.pilot"
-            table = pilot.read_bytes()
-            pilot.write_bytes(table[:-1])
-            self.assertFalse(fixtures.pilot_fixtures_ready(out))
-            pilot.write_bytes(table)
-            os.utime(pilot, (1, 1))
-            self.assertFalse(fixtures.pilot_fixtures_ready(out))
-            pilot.write_bytes(table)
-            keys = out / "p10m.keys"
-            keys.write_bytes(b"")
-            os.utime(keys, (1, 1))
-            self.assertFalse(fixtures.pilot_fixtures_ready(out))
+                (out / "p1m.pilot").write_bytes(b"other")
+                check_rebuild()
+                (out / "c00.keys").write_bytes(b"other")
+                check_rebuild()
+                source.write_bytes(b"changed")
+                check_rebuild()
+                os.environ["PH_BENCH_PERFECTHASH_COMMIT"] = "b" * 40
+                run.side_effect = subprocess.CalledProcessError(1, "extra")
+                with self.assertRaises(subprocess.CalledProcessError):
+                    fixtures.main()
+                run.side_effect = prepare
+                check_rebuild()
+                del os.environ["PH_BENCH_PERFECTHASH_COMMIT"]
+                check_rebuild()
+                driver.write_bytes(b"updated")
+                check_rebuild()
