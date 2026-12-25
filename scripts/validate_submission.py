@@ -501,6 +501,13 @@ def validate_run_dir(run_dir: Path, manifest_sha: str, *, data_root: Path | None
         errors.append(f"{tc_path}: perfecthash_source.git_commit != submission.json perfecthash_commit")
     if not tc.get("compilers_and_tools") or not tc.get("cmake_configuration") or not tc.get("benchmark_invocations"):
         errors.append(f"{tc_path}: must record compilers_and_tools, cmake_configuration, and benchmark_invocations")
+    cmake = tc.get("cmake_configuration")
+    if not isinstance(cmake, dict):
+        errors.append(f"{tc_path}: cmake_configuration must be a JSON object")
+    else:
+        for field in ("c_compiler", "cxx_compiler"):
+            if cmake.get(field) is not None and not isinstance(cmake[field], str):
+                errors.append(f"{tc_path}: cmake_configuration.{field} must be a string or null")
     if "aot_compilations" not in tc or not isinstance(tc["aot_compilations"], dict):
         errors.append(f"{tc_path}: missing aot_compilations dictionary")
 

@@ -43,5 +43,7 @@ class CompilerAttributionTests(unittest.TestCase):
             with self.subTest(tier=tier):
                 self.assertEqual(self.winner(tier, cmake), expected)
 
-    def test_unknown_historical_c_compiler(self):
-        self.assertEqual(self.winner("C_Portable_Scalar", {}), "—")
+    def test_unavailable_c_compiler(self):
+        for cmake in ({}, None, {"c_compiler": None}, {"c_compiler": 123}):
+            with self.subTest(cmake=cmake):
+                self.assertEqual(self.winner("C_Portable_Scalar", cmake), "—")
