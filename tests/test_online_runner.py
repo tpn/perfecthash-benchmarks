@@ -112,6 +112,8 @@ class OnlineRunnerTests(unittest.TestCase):
             build = Path(path)
             cache = build / "CMakeCache.txt"
             cache.write_text("CMAKE_C_FLAGS:STRING=-march=x86-64")
+            commands = build / "compile_commands.json"
+            commands.write_text("stale")
             system = build / "CMakeFiles/3.20/CMakeSystem.cmake"
             system.parent.mkdir(parents=True)
             system.write_text('include("old-toolchain.cmake")')
@@ -119,6 +121,7 @@ class OnlineRunnerTests(unittest.TestCase):
                 runner.configure_library(build, ["cmake"])
             run.assert_called_once_with(["cmake"], check=True)
             self.assertFalse(cache.exists())
+            self.assertFalse(commands.exists())
             self.assertFalse(system.exists())
 
     def test_environment_toolchain(self):

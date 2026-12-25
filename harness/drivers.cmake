@@ -50,6 +50,11 @@ endif()
 # Multi-config builds use --config Release. For a single-config generator
 # use its actual build type, including a caller-supplied CMAKE_BUILD_TYPE.
 if(TARGET extra AND TARGET online)
+    # AOT can use a different toolchain. Record CMake's own identification
+    # even when the generator does not export a compilation database.
+    file(WRITE "${CMAKE_BINARY_DIR}/benchmark-compilers.txt"
+         "${CMAKE_C_COMPILER_ID} ${CMAKE_C_COMPILER_VERSION}\n"
+         "${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}\n")
     get_property(PH_MULTI_CONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
     file(GENERATE OUTPUT "${CMAKE_BINARY_DIR}/benchmark-targets.txt"
          CONTENT "$<TARGET_FILE:online>\n$<TARGET_FILE:extra>\n$<TARGET_FILE:PerfectHashOnline>\n${PH_BENCH_LLVM}\n"

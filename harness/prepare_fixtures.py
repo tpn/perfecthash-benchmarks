@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Trent Nelson
 # SPDX-License-Identifier: Apache-2.0
-"""Deterministically generate and SHA-256 verify all 40 CHM + 5 CompactPilot fixtures."""
+"""Verify the 40 CHM fixtures against their hashes and prepare 5 CompactPilot fixtures."""
 import ctypes as C
 import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import struct
 import subprocess
@@ -152,6 +151,32 @@ def solve_one(lib_path: Path, out_dir: Path, ph_repo: Path, expected_entry: dict
     lib.PhOnlineJitClose(ctx)
 
 
+def pilot_fixtures_ready(out_dir: Path) -> bool:
+    # extra.c writes each table after its keys. The first three key sets
+    # come from CHM, while prepare generates the two larger arrays itself.
+    header = struct.Struct("<5Q")
+    for name, count in (("c00", 31_016), ("c24", 31_016), ("c36", 100_000),
+                        ("p1m", 1_000_000), ("p10m", 10_000_000)):
+        keys = out_dir / f"{name}.keys"
+        pilot = out_dir / f"{name}.pilot"
+        if not keys.is_file() or not pilot.is_file():
+            return False
+        key_info = keys.stat()
+        pilot_info = pilot.stat()
+        if (key_info.st_size != 4 * count or pilot_info.st_size < header.size
+                or key_info.st_mtime_ns > pilot_info.st_mtime_ns):
+            return False
+        # LoadPilot reads the header, one byte per bucket and four per
+        # remap entry. The native driver still verifies the permutation.
+        with pilot.open("rb") as stream:
+            n, _, parts, buckets, slots = header.unpack(stream.read(header.size))
+        if n != count or not 0 < parts * buckets <= n or not n < parts * slots < 2 * n:
+            return False
+        if pilot_info.st_size != header.size + parts * buckets + 4 * (parts * slots - n):
+            return False
+    return True
+
+
 def main() -> None:
     if len(sys.argv) < 4:
         print("usage: prepare_fixtures.py <perfecthash_repo> <build_dir> <fixtures_out_dir> [case_idx]", file=sys.stderr)
@@ -199,9 +224,7 @@ def main() -> None:
     else:
         print(f"All {len(manifest)} CHM fixtures in {out_dir} already verified against SHA-256 manifest.", file=sys.stderr, flush=True)
 
-    # Ensure CompactPilot fixtures (c00.pilot, c24.pilot, c36.pilot, p01m, p10m) exist
-    pilot_needed = not all((out_dir / name).is_file() for name in ("c00.pilot", "c24.pilot", "c36.pilot", "p01m.pilot", "p10m.pilot"))
-    if pilot_needed:
+    if not pilot_fixtures_ready(out_dir):
         extra_bin = extra_bin or find_extra_binary(harness_dir, build)
         print("Preparing 5 deterministic CompactPilot fixtures ...", file=sys.stderr, flush=True)
         env = dict(os.environ)

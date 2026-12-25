@@ -197,6 +197,12 @@ recomputes results from nine samples and checks query counts against each
 driver's repetition rules on every platform. Linux and Windows captures
 also require the CPU readings and summary. Version 1 remains readable.
 
+In `toolchain.json`, `cmake_configuration.c_compiler` and `cxx_compiler`
+record the compiler IDs and versions detected by CMake. The leaderboard
+uses CMake's C compiler for `C_Portable_*` lookups and shows an em dash
+when older records lack it. AOT tiers keep their own compiler identities
+in `compilers_and_tools`.
+
 The runner replaces known project, build and home directories with placeholders.
 If a home or mount path remains, it records `<redacted-local-path>` for
 that argument or free-form command. The runner records each measured

@@ -197,6 +197,8 @@ def configure_library(build_dir: Path, cmake_cmd: list[str]) -> None:
     # so an earlier toolchain or explicit CPU does not override today's flags.
     # This also works with CMake 3.20, before --fresh was available.
     (build_dir / "CMakeCache.txt").unlink(missing_ok=True)
+    # A previous generator may have exported commands even if this one cannot.
+    (build_dir / "compile_commands.json").unlink(missing_ok=True)
     files = build_dir / "CMakeFiles"
     if files.is_dir():
         shutil.rmtree(files)
@@ -622,6 +624,7 @@ def main() -> None:
     default_cc = os.environ.get("CC", "clang" if sys.platform == "darwin" else "cc")
     default_cxx = os.environ.get("CXX", "clang++" if sys.platform == "darwin" else "c++")
     rust_unit = aot_meta.get("units", {}).get("Rust", {})
+    cmake_cc, cmake_cxx = (build_dir / "benchmark-compilers.txt").read_text(encoding="utf-8").splitlines()
     toolchain = {
         "schema_version": 2,
         "perfecthash_source": ph_meta,
@@ -638,6 +641,8 @@ def main() -> None:
             "python": f"Python {platform.python_version()} ({platform.python_implementation()})",
         },
         "cmake_configuration": {
+            "c_compiler": cmake_cc.strip() or None,
+            "cxx_compiler": cmake_cxx.strip() or None,
             "configure_cmd": [sanitize_path_str(a, replacements) for a in cmake_cmd],
             "build_cmd": [sanitize_path_str(a, replacements) for a in cmake_build_cmd],
             "llvm_build_cmd": [sanitize_path_str(a, replacements) for a in llvm_build_cmd] if llvm_build_cmd else None,
