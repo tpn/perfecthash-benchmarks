@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Check optional LLVM build and execution decisions through the runner."""
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -29,7 +30,8 @@ class OnlineRunnerTests(unittest.TestCase):
             self.assertEqual(runner.probe_tool_version(["cc"], [], multiline=True),
                              "Example compiler 1.2\n<redacted-local-path>\nTarget: arm64")
 
-    def run_online(self, *, build_status=0, parity_failure=False, release=False, lookup_only=False):
+    def run_online(self, *, build_status=0, parity_failure=False, release=False, lookup_only=False,
+                   extra_args=(), native="ON"):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
@@ -56,6 +58,7 @@ class OnlineRunnerTests(unittest.TestCase):
         meta = dict(git_commit="a" * 40, git_short_commit="a" * 8)
         argv = ["run.py", "--github-user", "tester", "--run-id", "demo", "--overwrite-run"]
 
+        argv.extend(extra_args)
         if lookup_only:
             argv.append("--lookup-only")
 
@@ -80,6 +83,7 @@ class OnlineRunnerTests(unittest.TestCase):
 
         with (patch.object(runner, "ROOT", root), patch.object(sys, "argv", argv),
               patch.object(sys, "stderr", io.StringIO()),
+              patch.dict(os.environ, CMAKE_TOOLCHAIN_FILE=""),
               patch.object(runner, "detect_hardware", return_value=hw),
               patch.object(runner, "stage_perfecthash_source", return_value=(root / "src", meta)),
               patch.object(runner, "discover_llvm_cmake_dir", return_value="llvm"),
@@ -87,6 +91,9 @@ class OnlineRunnerTests(unittest.TestCase):
               patch.object(subprocess, "check_output", side_effect=output)):
             with self.assertRaises(subprocess.CalledProcessError if parity_failure else ReachedExtra) as caught:
                 runner.main()
+        configure = builds.call_args_list[0].args[0]
+        options = [a for a in configure if a.startswith("-DPERFECTHASH_ENABLE_NATIVE_ARCH=")]
+        self.assertEqual(options[-1], f"-DPERFECTHASH_ENABLE_NATIVE_ARCH={native}")
         requested = any(call.args[0][-1] == "PerfectHashLLVM" for call in builds.call_args_list)
         self.assertEqual(requested, not lookup_only)
         previous = root / "data/sample/tester/demo"
@@ -99,6 +106,29 @@ class OnlineRunnerTests(unittest.TestCase):
         else:
             trace, = (root / "data/.cache").rglob("online.jsonl")
             return trace.read_text()
+
+    def test_portable_overrides(self):
+        for args in (("--aot-cpu", "x86-64"), ("--extra-cmake-arg=-DCMAKE_TOOLCHAIN_FILE=cross.cmake",),
+                     ("--extra-cmake-arg=-DPERFECTHASH_ENABLE_NATIVE_ARCH=OFF",)):
+            with self.subTest(args=args):
+                self.run_online(extra_args=args, native="OFF")
+        for system, arch in (("Linux", "aarch64"), ("Windows", "amd64"), ("macOS", "arm64")):
+            self.assertEqual(runner.native_arch_default(dict(os=system, arch=arch), "native", []), "OFF")
+
+    def test_compile_samples_follow_driver_links(self):
+        core = "PerfectHashOnlineCoreStatic"
+        online = core if os.name == "nt" else "PerfectHashOnline"
+        commands = [
+            {"file": "src/" + name, "command": f"cc -o CMakeFiles/{target}.dir/{name}.o -c {name}"}
+            for target in ("PerfectHash", core, "PerfectHashOnline")
+            for name in ("PilotMphf.cpp", "PerfectHashOnlineJit.c")
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            build = Path(directory)
+            (build / "compile_commands.json").write_text(json.dumps(commands))
+            samples = runner.extract_cmake_compile_samples(build, [])
+        self.assertIn(f"{core}.dir/", samples["PilotMphf.cpp"])
+        self.assertIn(f"{online}.dir/", samples["PerfectHashOnlineJit.c"])
 
     def test_release_layout_and_lookup_only(self):
         self.assertEqual(self.run_online(release=True), RAW + UNSUPPORTED)
