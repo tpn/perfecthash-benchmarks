@@ -179,7 +179,7 @@ def stage_perfecthash_source(
 
 def native_arch_default(hw: dict, aot_cpu: str, cmake_args: list[str]) -> str:
     """Match local Linux x86-64 library builds to the native AOT default."""
-    if hw["os"] != "Linux" or hw["arch"] not in ("x86_64", "amd64") or aot_cpu != "native":
+    if hw["os"] not in ("Linux", "WSL2") or hw["arch"] not in ("x86_64", "amd64") or aot_cpu != "native":
         return "OFF"
     # Leave toolchain builds portable. PerfectHash itself respects explicit
     # -march/-mcpu flags, and a later user-supplied -D can override this default.

@@ -107,6 +107,10 @@ class OnlineRunnerTests(unittest.TestCase):
             trace, = (root / "data/.cache").rglob("online.jsonl")
             return trace.read_text()
 
+    def test_wsl_native_default(self):
+        with patch.dict(os.environ, CMAKE_TOOLCHAIN_FILE=""):
+            self.assertEqual(runner.native_arch_default(dict(os="WSL2", arch="x86_64"), "native", []), "ON")
+
     def test_portable_overrides(self):
         for args in (("--aot-cpu", "x86-64"), ("--extra-cmake-arg=-DCMAKE_TOOLCHAIN_FILE=cross.cmake",),
                      ("--extra-cmake-arg=-DPERFECTHASH_ENABLE_NATIVE_ARCH=OFF",)):
