@@ -74,6 +74,8 @@ class OnlineRunnerTests(unittest.TestCase):
                 self.assertEqual(kwargs["env"]["PH_BENCH_PERFECTHASH_COMMIT"], meta["git_commit"])
             return subprocess.CompletedProcess(cmd, build_status if cmd[-1] == "PerfectHashLLVM" else 0)
 
+        extra_calls = []
+
         def output(cmd, **kwargs):
             if cmd[-1] == "raw":
                 self.assertIn(str(paths[0]), cmd)
@@ -86,7 +88,7 @@ class OnlineRunnerTests(unittest.TestCase):
                     raise subprocess.CalledProcessError(1, cmd, stderr="parity failure")
                 return UNSUPPORTED
             if len(cmd) > 1 and cmd[-2] in ("bench", "lookup"):
-                self.assertIn(str(paths[1]), cmd)
+                extra_calls.append((cmd[-3], cmd[-2]))
             return ""
 
         with (patch.object(runner, "ROOT", root), patch.object(sys, "argv", argv),
@@ -111,6 +113,7 @@ class OnlineRunnerTests(unittest.TestCase):
         self.assertEqual((previous / "submission.json").read_text(), "previous")
         self.assertEqual((previous / "raw/online.jsonl").read_text(), "previous measurements")
         if not parity_failure:
+            self.assertEqual(extra_calls, [(str(paths[1]), "lookup" if lookup_only else "bench")])
             toolchain, = (root / "data/.cache").rglob("toolchain.json")
             tc = json.loads(toolchain.read_text())
             cmake = tc["cmake_configuration"]
