@@ -197,6 +197,9 @@ def configure_library(build_dir: Path, cmake_cmd: list[str]) -> None:
     # so an earlier toolchain or explicit CPU does not override today's flags.
     # This also works with CMake 3.20, before --fresh was available.
     (build_dir / "CMakeCache.txt").unlink(missing_ok=True)
+    (build_dir / "benchmark-compilers.txt").unlink(missing_ok=True)
+    # A previous generator may have exported commands even if this one cannot.
+    (build_dir / "compile_commands.json").unlink(missing_ok=True)
     files = build_dir / "CMakeFiles"
     if files.is_dir():
         shutil.rmtree(files)
@@ -508,6 +511,9 @@ def main() -> None:
     llvm_library = None
     target_file = build_dir / "benchmark-targets.txt"
     online_bin, extra_bin, online_lib, target = target_file.read_text(encoding="utf-8").splitlines()
+    compiler_file = build_dir / "benchmark-compilers.txt"
+    compilers = compiler_file.read_text(encoding="utf-8").splitlines() if compiler_file.is_file() else []
+    cmake_cc, cmake_cxx = compilers if len(compilers) == 2 else ("", "")
     if not target and not args.lookup_only:
         print("CMake has no LLVM target. Skipping LLVM measurements.", file=sys.stderr)
     if target and not args.lookup_only:
@@ -518,7 +524,8 @@ def main() -> None:
             print("Optional LLVM target unavailable. Skipping LLVM measurements.", file=sys.stderr)
 
     subprocess.run([sys.executable, "-B", str(harness_dir / "prepare_fixtures.py"),
-                    str(ph_src), str(build_dir), str(fixtures_dir)], check=True)
+                    str(ph_src), str(build_dir), str(fixtures_dir)], check=True,
+                   env={**os.environ, "PH_BENCH_PERFECTHASH_COMMIT": ph_commit})
 
     aot_cmd = [sys.executable, "-B", str(harness_dir / "aot/build.py"),
                str(fixtures_dir), str(aot_build_dir), "--cpu", args.aot_cpu]
@@ -638,6 +645,8 @@ def main() -> None:
             "python": f"Python {platform.python_version()} ({platform.python_implementation()})",
         },
         "cmake_configuration": {
+            "c_compiler": cmake_cc.strip() or None,
+            "cxx_compiler": cmake_cxx.strip() or None,
             "configure_cmd": [sanitize_path_str(a, replacements) for a in cmake_cmd],
             "build_cmd": [sanitize_path_str(a, replacements) for a in cmake_build_cmd],
             "llvm_build_cmd": [sanitize_path_str(a, replacements) for a in llvm_build_cmd] if llvm_build_cmd else None,

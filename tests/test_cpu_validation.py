@@ -669,6 +669,15 @@ class CpuValidationTests(unittest.TestCase):
             with self.subTest(tier=tier), self.assertRaises(ValueError):
                 validator.check_dispatch(dict(tier=tier, **claims), {}, "test")
 
+    def test_cmake_compiler_metadata(self):
+        self.prepare()
+        self.toolchain["cmake_configuration"] = {"c_compiler": None, "cxx_compiler": "GNU 13"}
+        self.assertEqual(self.errors(), "")
+        for value in ("invalid", {"c_compiler": 123}, {"cxx_compiler": []}):
+            with self.subTest(value=value):
+                self.toolchain["cmake_configuration"] = value
+                self.assertIn("cmake_configuration", self.errors())
+
     def test_malformed_metadata_and_jsonl(self):
         self.prepare()
         for invalid in (None, [], "invalid"):

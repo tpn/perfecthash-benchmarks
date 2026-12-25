@@ -18,8 +18,8 @@ RAW = '{"tier":"RawDog_SIMD","status":"ok"}\n'
 UNSUPPORTED = '{"tier":"LLVM_MCJIT_Batch","status":"unsupported"}\n'
 
 
-class ReachedExtra(Exception):
-    """Stop after the runner writes online.jsonl."""
+class ReachedResults(Exception):
+    """Stop after the runner writes toolchain.json."""
 
 
 class OnlineRunnerTests(unittest.TestCase):
@@ -31,7 +31,7 @@ class OnlineRunnerTests(unittest.TestCase):
                              "Example compiler 1.2\n<redacted-local-path>\nTarget: arm64")
 
     def run_online(self, *, build_status=0, parity_failure=False, release=False, lookup_only=False,
-                   extra_args=(), native="ON"):
+                   extra_args=(), native="ON", compilers="MSVC 19.44\nClang 18.1\n"):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
@@ -41,7 +41,9 @@ class OnlineRunnerTests(unittest.TestCase):
         paths = [folder / "online", folder / "extra", folder / "PerfectHashOnline", target]
         for name, content in (
             ("harness/manifest/manifest.json", "[]"),
-            (".cache/build-aot/build.json", "{}"),
+            (".cache/build-aot/build.json", json.dumps({"units": {
+                "C": {"compiler": "AOT C"}, "Native": {"compiler": "AOT C++"}}})),
+            (".cache/build-ph/benchmark-compilers.txt", "stale C\nstale C++\n"),
             (".cache/build-ph/benchmark-targets.txt", "\n".join(map(str, paths)) + "\n"),
             (".cache/build-ph/bin/online", "stale"),
             (".cache/build-ph/bin/extra", "stale"),
@@ -54,7 +56,7 @@ class OnlineRunnerTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
         (root / "harness/extra").mkdir()
-        hw = dict(platform_slug="sample", os="Linux", arch="x86_64")
+        hw = dict(cpu_model="sample", platform_slug="sample", os="Linux", arch="x86_64")
         meta = dict(git_commit="a" * 40, git_short_commit="a" * 8)
         argv = ["run.py", "--github-user", "tester", "--run-id", "demo", "--overwrite-run"]
 
@@ -62,8 +64,17 @@ class OnlineRunnerTests(unittest.TestCase):
         if lookup_only:
             argv.append("--lookup-only")
 
+        summary = dict(observed_cpus=[], missing_khz_readings=0, min_khz=1, max_khz=1,
+                       missing_mhz_readings=0, below_max_readings=0, min_mhz=1, max_mhz=1)
+
         def build(cmd, **kwargs):
+            if cmd[-1] == "online" and compilers:
+                (root / ".cache/build-ph/benchmark-compilers.txt").write_text(compilers)
+            if any(str(a).endswith("prepare_fixtures.py") for a in cmd):
+                self.assertEqual(kwargs["env"]["PH_BENCH_PERFECTHASH_COMMIT"], meta["git_commit"])
             return subprocess.CompletedProcess(cmd, build_status if cmd[-1] == "PerfectHashLLVM" else 0)
+
+        extra_calls = []
 
         def output(cmd, **kwargs):
             if cmd[-1] == "raw":
@@ -76,9 +87,8 @@ class OnlineRunnerTests(unittest.TestCase):
                 if parity_failure:
                     raise subprocess.CalledProcessError(1, cmd, stderr="parity failure")
                 return UNSUPPORTED
-            if cmd[-2] in ("bench", "lookup"):
-                self.assertIn(str(paths[1]), cmd)
-                raise ReachedExtra
+            if len(cmd) > 1 and cmd[-2] in ("bench", "lookup"):
+                extra_calls.append((cmd[-3], cmd[-2]))
             return ""
 
         with (patch.object(runner, "ROOT", root), patch.object(sys, "argv", argv),
@@ -87,9 +97,12 @@ class OnlineRunnerTests(unittest.TestCase):
               patch.object(runner, "detect_hardware", return_value=hw),
               patch.object(runner, "stage_perfecthash_source", return_value=(root / "src", meta)),
               patch.object(runner, "discover_llvm_cmake_dir", return_value="llvm"),
+              patch.object(runner, "linux_summary", return_value=summary),
+              patch.object(runner, "windows_summary", return_value=summary),
+              patch.object(runner, "assemble_results", side_effect=ReachedResults),
               patch.object(subprocess, "run", side_effect=build) as builds,
               patch.object(subprocess, "check_output", side_effect=output)):
-            with self.assertRaises(subprocess.CalledProcessError if parity_failure else ReachedExtra) as caught:
+            with self.assertRaises(subprocess.CalledProcessError if parity_failure else ReachedResults) as caught:
                 runner.main()
         configure = builds.call_args_list[0].args[0]
         options = [a for a in configure if a.startswith("-DPERFECTHASH_ENABLE_NATIVE_ARCH=")]
@@ -99,6 +112,15 @@ class OnlineRunnerTests(unittest.TestCase):
         previous = root / "data/sample/tester/demo"
         self.assertEqual((previous / "submission.json").read_text(), "previous")
         self.assertEqual((previous / "raw/online.jsonl").read_text(), "previous measurements")
+        if not parity_failure:
+            self.assertEqual(extra_calls, [(str(paths[1]), "lookup" if lookup_only else "bench")])
+            toolchain, = (root / "data/.cache").rglob("toolchain.json")
+            tc = json.loads(toolchain.read_text())
+            cmake = tc["cmake_configuration"]
+            expected = ("MSVC 19.44", "Clang 18.1") if compilers and len(compilers.splitlines()) == 2 else (None, None)
+            self.assertEqual((cmake["c_compiler"], cmake["cxx_compiler"]), expected)
+            self.assertEqual(tc["compilers_and_tools"]["c_compiler"], "AOT C")
+            self.assertEqual(tc["compilers_and_tools"]["cxx_compiler"], "AOT C++")
         if lookup_only:
             self.assertFalse(list((root / "data/.cache").rglob("online.jsonl")))
         elif parity_failure:
@@ -107,11 +129,18 @@ class OnlineRunnerTests(unittest.TestCase):
             trace, = (root / "data/.cache").rglob("online.jsonl")
             return trace.read_text()
 
+    def test_missing_or_truncated_cmake_compilers(self):
+        for compilers in (None, "only one line"):
+            with self.subTest(compilers=compilers):
+                self.run_online(compilers=compilers)
+
     def test_fresh_cpu_selection(self):
         with tempfile.TemporaryDirectory() as path:
             build = Path(path)
             cache = build / "CMakeCache.txt"
             cache.write_text("CMAKE_C_FLAGS:STRING=-march=x86-64")
+            commands = build / "compile_commands.json"
+            commands.write_text("stale")
             system = build / "CMakeFiles/3.20/CMakeSystem.cmake"
             system.parent.mkdir(parents=True)
             system.write_text('include("old-toolchain.cmake")')
@@ -119,6 +148,7 @@ class OnlineRunnerTests(unittest.TestCase):
                 runner.configure_library(build, ["cmake"])
             run.assert_called_once_with(["cmake"], check=True)
             self.assertFalse(cache.exists())
+            self.assertFalse(commands.exists())
             self.assertFalse(system.exists())
 
     def test_environment_toolchain(self):

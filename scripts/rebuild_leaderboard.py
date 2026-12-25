@@ -105,6 +105,12 @@ def summarize_run(run_dir: Path) -> dict:
         win_compiler = short_compiler(compilers.get("c_compiler"))
     elif win_tier.startswith("AOT_CPP"):
         win_compiler = short_compiler(compilers.get("cxx_compiler") or sub.get("cxx_compiler"))
+    elif win_tier.startswith("C_Portable_"):
+        # The C++ driver calls into CMake's C implementation of the lookup.
+        # Older runs may only name the unrelated AOT compiler.
+        cmake = tc.get("cmake_configuration")
+        cc = cmake.get("c_compiler") if isinstance(cmake, dict) else None
+        win_compiler = short_compiler(cc if isinstance(cc, str) else None)
     elif win_tier.startswith("RawDog"):
         win_compiler = "RawDog JIT"
     elif win_tier.startswith("LLVM"):

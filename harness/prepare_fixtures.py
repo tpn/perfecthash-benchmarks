@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 # Copyright (c) 2026 Trent Nelson
 # SPDX-License-Identifier: Apache-2.0
-"""Deterministically generate and SHA-256 verify all 40 CHM + 5 CompactPilot fixtures."""
+"""Verify the 40 CHM fixtures against their hashes and prepare 5 CompactPilot fixtures."""
 import ctypes as C
 import hashlib
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import struct
 import subprocess
@@ -152,6 +151,21 @@ def solve_one(lib_path: Path, out_dir: Path, ph_repo: Path, expected_entry: dict
     lib.PhOnlineJitClose(ctx)
 
 
+def pilot_manifest(out_dir: Path, harness_dir: Path, extra_bin: Path) -> bytes:
+    # The runner knows the solver revision. Standalone invocations can
+    # identify the statically linked generator by its binary instead.
+    revision = os.environ.get("PH_BENCH_PERFECTHASH_COMMIT")
+    files = [harness_dir / "extra/extra.c"]
+    if not revision:
+        files.append(extra_bin)
+    # The first three key files come from CHM. extra prepares the other
+    # two key files and all five tables.
+    for name in ("c00", "c24", "c36", "p1m", "p10m"):
+        files.extend((out_dir / f"{name}.keys", out_dir / f"{name}.pilot"))
+    digests = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
+    return json.dumps({"revision": revision, "sha256": digests}, sort_keys=True).encode()
+
+
 def main() -> None:
     if len(sys.argv) < 4:
         print("usage: prepare_fixtures.py <perfecthash_repo> <build_dir> <fixtures_out_dir> [case_idx]", file=sys.stderr)
@@ -199,16 +213,20 @@ def main() -> None:
     else:
         print(f"All {len(manifest)} CHM fixtures in {out_dir} already verified against SHA-256 manifest.", file=sys.stderr, flush=True)
 
-    # Ensure CompactPilot fixtures (c00.pilot, c24.pilot, c36.pilot, p01m, p10m) exist
-    pilot_needed = not all((out_dir / name).is_file() for name in ("c00.pilot", "c24.pilot", "c36.pilot", "p01m.pilot", "p10m.pilot"))
-    if pilot_needed:
-        extra_bin = extra_bin or find_extra_binary(harness_dir, build)
+    extra_bin = extra_bin or find_extra_binary(harness_dir, build)
+    stamp = out_dir / "compact-pilot.json"
+    try:
+        cached = stamp.read_bytes() == pilot_manifest(out_dir, harness_dir, extra_bin)
+    except FileNotFoundError:
+        cached = False
+    if not cached:
         print("Preparing 5 deterministic CompactPilot fixtures ...", file=sys.stderr, flush=True)
         env = dict(os.environ)
         lib_dir = str(lib_path.parent)
         env["LD_LIBRARY_PATH"] = lib_dir + os.pathsep + env.get("LD_LIBRARY_PATH", "")
         env["DYLD_LIBRARY_PATH"] = lib_dir + os.pathsep + env.get("DYLD_LIBRARY_PATH", "")
         subprocess.run([str(extra_bin), "prepare", str(out_dir)], check=True, env=env)
+        stamp.write_bytes(pilot_manifest(out_dir, harness_dir, extra_bin))
 
 
 if __name__ == "__main__":
