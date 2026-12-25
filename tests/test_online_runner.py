@@ -107,6 +107,24 @@ class OnlineRunnerTests(unittest.TestCase):
             trace, = (root / "data/.cache").rglob("online.jsonl")
             return trace.read_text()
 
+    def test_fresh_cpu_selection(self):
+        with tempfile.TemporaryDirectory() as path:
+            build = Path(path)
+            cache = build / "CMakeCache.txt"
+            cache.write_text("CMAKE_C_FLAGS:STRING=-march=x86-64")
+            system = build / "CMakeFiles/3.20/CMakeSystem.cmake"
+            system.parent.mkdir(parents=True)
+            system.write_text('include("old-toolchain.cmake")')
+            with patch.object(subprocess, "run") as run:
+                runner.configure_library(build, ["cmake"])
+            run.assert_called_once_with(["cmake"], check=True)
+            self.assertFalse(cache.exists())
+            self.assertFalse(system.exists())
+
+    def test_environment_toolchain(self):
+        with patch.dict(os.environ, CMAKE_TOOLCHAIN_FILE="cross.cmake"):
+            self.assertEqual(runner.native_arch_default(dict(os="Linux", arch="x86_64"), "native", []), "OFF")
+
     def test_wsl_native_default(self):
         with patch.dict(os.environ, CMAKE_TOOLCHAIN_FILE=""):
             self.assertEqual(runner.native_arch_default(dict(os="WSL2", arch="x86_64"), "native", []), "ON")

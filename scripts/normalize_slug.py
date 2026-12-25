@@ -53,7 +53,8 @@ def normalize_cpu_slug(raw_cpu: str) -> str:
 
 def _run_text(cmd: list[str]) -> str:
     try:
-        return subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL, timeout=5).strip()
+        return subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL, timeout=5,
+                                       env={**os.environ, "LC_ALL": "C"}).strip()
     except Exception:
         return ""
 
@@ -89,15 +90,30 @@ def _linux_caches(cpu: Path) -> dict[int, int]:
     return caches
 
 
+def _model_name(value: object) -> str:
+    name = value.strip() if isinstance(value, str) else ""
+    return "" if name == "-" else name
+
+
+def _clock_mhz(value: object) -> float | None:
+    # Missing or non-numeric frequencies must not discard the CPU name.
+    try:
+        return round(float(value), 1)
+    except (TypeError, ValueError):
+        return None
+
+
 def _lscpu(pin_cpu: int | None) -> tuple[str, float | None]:
     if pin_cpu is not None:
         # Prefer a per-CPU fallback when the MIDR is unknown or unavailable.
         text = _run_text(["lscpu", "-J", "-e=CPU,MODELNAME,MAXMHZ"])
         try:
             for row in json.loads(text)["cpus"]:
-                if int(row["cpu"]) == pin_cpu and row.get("modelname"):
-                    mhz = row.get("maxmhz")
-                    return row["modelname"], round(float(mhz), 1) if mhz else None
+                if int(row["cpu"]) == pin_cpu:
+                    model = _model_name(row.get("modelname"))
+                    if model:
+                        return model, _clock_mhz(row.get("maxmhz"))
+                    break
         except (KeyError, TypeError, ValueError):
             pass
     # Older lscpu versions lack MODELNAME. A summary can list multiple
@@ -106,13 +122,12 @@ def _lscpu(pin_cpu: int | None) -> tuple[str, float | None]:
         rows = json.loads(_run_text(["lscpu", "-J"]))["lscpu"]
         entries = {}
         for row in rows:
-            name = row["field"].rstrip(":").lower()
+            name = str(row["field"]).rstrip(":").lower()
             if pin_cpu is not None and name in entries and entries[name] != row["data"]:
                 entries[name] = None
             else:
                 entries[name] = row["data"]
-        mhz = entries.get("cpu max mhz")
-        return entries.get("model name") or "", round(float(mhz), 1) if mhz else None
+        return _model_name(entries.get("model name")), _clock_mhz(entries.get("cpu max mhz"))
     except (KeyError, TypeError, ValueError):
         return "", None
 
@@ -188,8 +203,9 @@ def detect_hardware(platform_slug_override: str | None = None, cpu_name_override
                 if field.strip().lower() == "processor":
                     processor = value.strip()
                 elif field.strip().lower() == "model name" and (pin_cpu is None or processor == str(pin_cpu)):
-                    cpu_model = value.strip()
-                    break
+                    cpu_model = _model_name(value)
+                    if cpu_model:
+                        break
 
     elif sys_name == "Windows":
         if not cpu_model:

@@ -192,6 +192,17 @@ def native_arch_default(hw: dict, aot_cpu: str, cmake_args: list[str]) -> str:
     return "ON"
 
 
+def configure_library(build_dir: Path, cmake_cmd: list[str]) -> None:
+    # The runner owns this build directory. Start with fresh CMake metadata
+    # so an earlier toolchain or explicit CPU does not override today's flags.
+    # This also works with CMake 3.20, before --fresh was available.
+    (build_dir / "CMakeCache.txt").unlink(missing_ok=True)
+    files = build_dir / "CMakeFiles"
+    if files.is_dir():
+        shutil.rmtree(files)
+    subprocess.run(cmake_cmd, check=True)
+
+
 def extract_cmake_compile_samples(build_dir: Path, replacements: list[tuple[str, str]]) -> dict[str, str]:
     cc_json = build_dir / "compile_commands.json"
     if not cc_json.is_file():
@@ -488,7 +499,7 @@ def main() -> None:
         print(f"Found LLVM CMake config: {llvm_dir}", file=sys.stderr, flush=True)
         cmake_cmd.append(f"-DLLVM_DIR={llvm_dir}")
 
-    subprocess.run(cmake_cmd, check=True)
+    configure_library(build_dir, cmake_cmd)
     targets = ["PerfectHashOnline", "extra", "online"]
     cmake_build_cmd = ["cmake", "--build", str(build_dir), "--config", "Release", "--parallel", "6", "--target", *targets]
     subprocess.run(cmake_build_cmd, check=True)

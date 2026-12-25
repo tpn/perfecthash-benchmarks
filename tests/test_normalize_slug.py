@@ -70,6 +70,33 @@ class LinuxHardwareTests(unittest.TestCase):
         (cpu / "regs/identification/midr_el1").unlink()
         self.assertEqual(self.probe(pin_cpu=5)["cpu_model"], "Core 5")
 
+    def test_model_survives_unavailable_clock(self):
+        cpus = [{"cpu": 5, "modelname": "Core 5", "maxmhz": "-"}]
+        with patch.object(slug, "_run_text", return_value=json.dumps({"cpus": cpus})):
+            self.assertEqual(slug._lscpu(5), ("Core 5", None))
+        rows = [{"field": "Model name:", "data": "Core"}, {"field": "CPU max MHz:", "data": "unknown"}]
+        with patch.object(slug, "_run_text", return_value=json.dumps({"lscpu": rows})):
+            self.assertEqual(slug._lscpu(None), ("Core", None))
+
+    def test_placeholder_model_falls_back_to_summary(self):
+        cpus = [{"cpu": "5", "modelname": "-", "maxmhz": "2808.0000"}]
+        rows = [{"field": "Model name:", "data": "Valid Name"}]
+        replies = [json.dumps({"cpus": cpus}), json.dumps({"lscpu": rows})]
+        with patch.object(slug, "_run_text", side_effect=replies):
+            self.assertEqual(slug._lscpu(5), ("Valid Name", None))
+        rows[0]["data"] = "-"
+        with patch.object(slug, "_run_text", return_value=json.dumps({"lscpu": rows})):
+            self.assertEqual(slug._lscpu(None), ("", None))
+
+    def test_pinned_cpuinfo_fallback(self):
+        contents = "processor : 0\nmodel name : First\n\nprocessor : 5\nmodel name : Second\n"
+        with (patch.object(slug.platform, "system", return_value="Linux"),
+              patch.object(slug.platform, "machine", return_value="x86_64"),
+              patch.object(slug, "LINUX_CPU_ROOT", self.root),
+              patch.object(slug, "_lscpu", return_value=("", None)),
+              patch.object(slug, "_sysfs", side_effect=lambda p: contents if p == Path("/proc/cpuinfo") else "")):
+            self.assertEqual(slug.detect_hardware(pin_cpu=5)["cpu_model"], "Second")
+
     def test_older_lscpu_summary(self):
         rows = [{"field": "Model name:", "data": "Mixed A"}, {"field": "CPU max MHz:", "data": "2000"}]
         with patch.object(slug, "_run_text", return_value=json.dumps({"lscpu": rows})):
