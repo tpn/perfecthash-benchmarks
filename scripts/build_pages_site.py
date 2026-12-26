@@ -30,9 +30,17 @@ def kernel_cell(run: dict, metric: str) -> str:
 
 def row(rank: int, run: dict) -> str:
     url = f"{REPO}/tree/main/{quote(run['rel_path'])}"
+    memory = [run["memory_summary"]] if run.get("memory_summary") else []
+    if count := run.get("memory_populated_dimms"):
+        memory.append(f"{count:d} module" if count == 1 else f"{count:d} modules")
+    details = ""
+    if memory:
+        details = f"<small>RAM · {escape(' · '.join(memory))}</small>"
+    if l3 := run.get("l3_summary"):
+        details += f"<small>L3 · {escape(l3)}</small>"
     return f"""<tr>
             <td>{rank}</td>
-            <th scope="row"><a href="{url}">{escape(display_cpu(run))}</a></th>
+            <th scope="row"><a href="{url}">{escape(display_cpu(run))}</a>{details}</th>
             <td>{escape(run['os'])}<small>{escape(run['arch'])}</small></td>
             <td class="value"><strong>{run['best_ns']:.3f}</strong></td>
             <td class="value">{run['best_gkeys_s']:.2f}</td>

@@ -10,6 +10,8 @@ from pathlib import Path
 import re
 import sys
 
+from memory_info import MEMORY_TYPES
+
 ROOT = Path(__file__).resolve().parent.parent
 MAIN_HASHES = [
     ("MultiplyShiftRX", "MSRX"),
@@ -104,6 +106,36 @@ def native_kernel(tc: dict, commit: str, source: str) -> tuple[str | None, str |
     return language, None
 
 
+def memory_summary(hw: dict) -> str:
+    """Describe the available measurements without implying a missing speed."""
+    parts = []
+    if total := hw.get("memory_total_bytes"):
+        parts.append(f"{round(total / 2**30, 2):g} GiB" if total >= 2**30 else f"{total / 2**20:g} MiB")
+    kind = hw.get("memory_type")
+    configured = hw.get("memory_configured_speed_mts")
+    rated = hw.get("memory_rated_speed_mts")
+    if kind in MEMORY_TYPES:
+        parts.append(f"{kind}-{configured:d}" if configured else kind)
+    elif configured:
+        parts.append(f"{configured:d} MT/s")
+    if rated and rated != configured:
+        parts.append(f"(rated {rated:d})" if configured else f"rated {rated:d} MT/s")
+    return " ".join(parts)
+
+
+def l3_summary(hw: dict, affinity: str) -> str:
+    """Distinguish the pinned cache from the full set of unequal L3 slices."""
+    if not hw.get("asymmetric_l3"):
+        return ""
+    low, high, total = (hw[k] / 2**20 for k in
+                        ("l3_min_slice_bytes", "l3_max_slice_bytes", "l3_total_bytes"))
+    parts = []
+    if re.fullmatch(r"(?:[0-9]+:)?[0-9]+", affinity) and hw.get("l3_cache_bytes"):
+        parts.append(f"{hw['l3_cache_bytes'] / 2**20:g} MiB on CPU {affinity}")
+    parts.append(f"{low:g}–{high:g} MiB per slice ({total:g} MiB total)")
+    return " · ".join(parts)
+
+
 def summarize_run(run_dir: Path) -> dict:
     sub = json.loads((run_dir / "submission.json").read_text())
     hw = json.loads((run_dir / "hardware.json").read_text())
@@ -188,7 +220,7 @@ def summarize_run(run_dir: Path) -> dict:
         pilot_compiler = "RawDog JIT"
     elif pilot.get("tier") == "CompactPilot_C_Prefetch":
         pilot_language, pilot_compiler = native_kernel(tc, ph_commit, "PilotMphf")
-    return {
+    run = {
         "platform_slug": sub["platform_slug"],
         "cpu_model": sub.get("cpu_display") or hw.get("cpu_model") or sub["platform_slug"],
         "os": hw.get("os") or sub.get("os", ""),
@@ -222,6 +254,13 @@ def summarize_run(run_dir: Path) -> dict:
         "pilot_31k_language": pilot_language,
         "pilot_31k_compiler": pilot_compiler,
     }
+    if memory := memory_summary(hw):
+        run["memory_summary"] = memory
+    if count := hw.get("memory_populated_dimms"):
+        run["memory_populated_dimms"] = count
+    if l3 := l3_summary(hw, sub.get("affinity", "default")):
+        run["l3_summary"] = l3
+    return run
 
 
 def kernel_label(run: dict, metric: str) -> str:
@@ -394,6 +433,9 @@ def main() -> None:
         "hk_best_isa", "hk_best_language", "hk_best_compiler",
         "pilot_31k_tier", "pilot_31k_isa", "pilot_31k_language", "pilot_31k_compiler",
     ]
+    for key in ("memory_summary", "memory_populated_dimms", "l3_summary"):
+        if any(key in run for run in all_runs):
+            csv_cols.append(key)
 
     outputs = {readme_path: updated_readme}
     for name, rows in (("leaderboard", leaders), ("all_runs", all_runs)):

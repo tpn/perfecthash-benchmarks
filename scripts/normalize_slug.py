@@ -9,7 +9,12 @@ from pathlib import Path
 import platform
 import re
 import subprocess
-import sys
+
+from cache_topology import LINUX_CACHE_SCOPE, linux_caches, linux_l3, windows_topology
+from linux_cpu import read_linux_file as _sysfs
+from linux_memory import linux_memory
+from memory_info import macos_memory, windows_cim
+from windows_cpu import windows_affinity
 
 LINUX_CPU_ROOT = Path("/sys/devices/system/cpu")
 
@@ -53,16 +58,10 @@ def normalize_cpu_slug(raw_cpu: str) -> str:
 
 def _run_text(cmd: list[str]) -> str:
     try:
-        return subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL, timeout=5,
+        return subprocess.check_output(cmd, text=True, timeout=3,
+                                       stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                        env={**os.environ, "LC_ALL": "C"}).strip()
     except Exception:
-        return ""
-
-
-def _sysfs(path: Path) -> str:
-    try:
-        return path.read_text(errors="replace").strip()
-    except OSError:
         return ""
 
 
@@ -76,18 +75,6 @@ def _arm_core_model(cpu: Path) -> str:
     if midr >> 24 != 0x41:
         return ""
     return {0xD85: "ARM Cortex-X925", 0xD87: "ARM Cortex-A725"}.get((midr >> 4) & 0xFFF, "")
-
-
-def _linux_caches(cpu: Path) -> dict[int, int]:
-    caches = {}
-    for index in (cpu / "cache").glob("index*"):
-        if _sysfs(index / "type") not in ("Data", "Unified"):
-            continue
-        level = _sysfs(index / "level")
-        size = re.fullmatch(r"(\d+)([KMG]?)", _sysfs(index / "size"))
-        if level in ("1", "2", "3") and size:
-            caches[int(level)] = int(size[1]) * {"": 1, "K": 1024, "M": 1024**2, "G": 1024**3}[size[2]]
-    return caches
 
 
 def _model_name(value: object) -> str:
@@ -133,7 +120,7 @@ def _lscpu(pin_cpu: int | None) -> tuple[str, float | None]:
 
 
 def detect_hardware(platform_slug_override: str | None = None, cpu_name_override: str | None = None,
-                    *, pin_cpu: int | None = None) -> dict:
+                    *, pin_cpu: int | str | None = None) -> dict:
     """Collect public-safe hardware metadata (zero hostnames, usernames, serials, or local paths)."""
     sys_name = platform.system()
     machine = platform.machine().lower()
@@ -141,6 +128,7 @@ def detect_hardware(platform_slug_override: str | None = None, cpu_name_override
     if sys_name == "Linux" and "microsoft" in platform.release().lower():
         os_label = "WSL2"
 
+    extra = {}
     cpu_model = cpu_name_override or ""
     logical_cpus = os.cpu_count() or 1
     physical_cpus = None
@@ -158,6 +146,7 @@ def detect_hardware(platform_slug_override: str | None = None, cpu_name_override
         pass
 
     if sys_name == "Darwin":
+        extra = macos_memory(_run_text)
         if not cpu_model:
             cpu_model = _run_text(["sysctl", "-n", "machdep.cpu.brand_string"]) or "Apple Silicon"
         p_phys = _run_text(["sysctl", "-n", "hw.physicalcpu"])
@@ -185,13 +174,21 @@ def detect_hardware(platform_slug_override: str | None = None, cpu_name_override
             max_mhz = round(int(freq) / 1_000_000.0, 1)
 
     elif sys_name == "Linux":
+        if pin_cpu is not None:
+            if not re.fullmatch(r"[0-9]+", str(pin_cpu)):
+                raise ValueError("Linux --pin-cpu expects a single logical CPU number")
+            pin_cpu = int(pin_cpu)
+        extra = linux_memory(_run_text)
+        extra.update(linux_l3(LINUX_CPU_ROOT))
         name, max_mhz = _lscpu(pin_cpu)
         cpu_model = cpu_model or name
         if pin_cpu is not None:
             cpu = LINUX_CPU_ROOT / f"cpu{pin_cpu}"
             if not cpu_name_override and machine in ("aarch64", "arm64"):
                 cpu_model = _arm_core_model(cpu) or cpu_model
-            caches = _linux_caches(cpu)
+            caches = linux_caches(cpu)
+            if caches:
+                extra["cache_scope"] = LINUX_CACHE_SCOPE
             l1d_bytes, l2_bytes, l3_bytes = caches.get(1), caches.get(2), caches.get(3)
             max_khz = _sysfs(cpu / "cpufreq/cpuinfo_max_freq")
             if max_khz.isdigit() and int(max_khz) > 0:
@@ -208,10 +205,11 @@ def detect_hardware(platform_slug_override: str | None = None, cpu_name_override
                         break
 
     elif sys_name == "Windows":
-        if not cpu_model:
-            ps = _run_text(["powershell", "-NoProfile", "-Command",
-                            "(Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name)"])
-            cpu_model = ps or platform.processor() or "Windows CPU"
+        pin = windows_affinity(str(pin_cpu)) if pin_cpu is not None else None
+        extra = windows_cim(_run_text)
+        name = extra.pop("cpu_model", "")
+        cpu_model = cpu_model or name or platform.processor() or "Windows CPU"
+        extra.update(windows_topology(pin))
 
     if not cpu_model:
         cpu_model = platform.processor() or f"{os_label}-{machine}"
@@ -240,6 +238,7 @@ def detect_hardware(platform_slug_override: str | None = None, cpu_name_override
         info["max_clock_mhz"] = max_mhz
     if page_size is not None:
         info["page_size_bytes"] = page_size
+    info.update(extra)
     return info
 
 
@@ -247,10 +246,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cpu", help="Normalize a literal CPU model string and print the slug")
     parser.add_argument("--probe-json", action="store_true", help="Probe current host and emit sanitized JSON")
-    parser.add_argument("--pin-cpu", type=int, help="Probe this logical CPU on Linux")
+    parser.add_argument("--pin-cpu", help="Logical CPU on Linux or [GROUP:]CPU on Windows (default group 0)")
     args = parser.parse_args()
-    if args.pin_cpu is not None and (args.pin_cpu < 0 or not (LINUX_CPU_ROOT / f"cpu{args.pin_cpu}").is_dir()):
-        parser.error("--pin-cpu requires an existing Linux CPU")
+    if args.pin_cpu is not None:
+        if platform.system() == "Windows":
+            try:
+                args.pin_cpu = windows_affinity(args.pin_cpu)
+            except ValueError as exc:
+                parser.error(str(exc))
+        elif platform.system() == "Linux":
+            if (not re.fullmatch(r"[0-9]{1,10}", args.pin_cpu)
+                    or not (LINUX_CPU_ROOT / f"cpu{int(args.pin_cpu)}").is_dir()):
+                parser.error("--pin-cpu requires an existing Linux CPU")
+        else:
+            parser.error("--pin-cpu requires Linux or Windows")
     if args.cpu:
         print(normalize_cpu_slug(args.cpu))
     elif args.probe_json:

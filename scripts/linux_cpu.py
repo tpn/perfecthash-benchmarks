@@ -6,6 +6,14 @@ from pathlib import Path
 from raw_measurements import raw_measurements
 
 
+def read_linux_file(path: Path) -> str:
+    """Optional sysfs and procfs attributes can be absent or unreadable."""
+    try:
+        return path.read_text(errors="replace").strip()
+    except OSError:
+        return ""
+
+
 def linux_summary(raw_dir: Path, affinity: str) -> dict:
     """A missing scaling_cur_freq reading is unknown, including under WSL."""
     cpus = set()
