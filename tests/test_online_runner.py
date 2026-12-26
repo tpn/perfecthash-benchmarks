@@ -173,13 +173,14 @@ class OnlineRunnerTests(unittest.TestCase):
         commands = [
             {"file": "src/" + name, "command": f"cc -o CMakeFiles/{target}.dir/{name}.o -c {name}"}
             for target in ("PerfectHash", core, "PerfectHashOnline")
-            for name in ("PilotMphf.cpp", "PerfectHashOnlineJit.c")
+            for name in ("GraphImpl3.c", "GraphImpl3.cpp", "PilotMphf.c", "PilotMphf.cpp", "PerfectHashOnlineJit.c")
         ]
         with tempfile.TemporaryDirectory() as directory:
             build = Path(directory)
             (build / "compile_commands.json").write_text(json.dumps(commands))
             samples = runner.extract_cmake_compile_samples(build, [])
-        self.assertIn(f"{core}.dir/", samples["PilotMphf.cpp"])
+        for name in ("GraphImpl3.c", "GraphImpl3.cpp", "PilotMphf.c", "PilotMphf.cpp"):
+            self.assertIn(f"{core}.dir/", samples[name])
         self.assertIn(f"{online}.dir/", samples["PerfectHashOnlineJit.c"])
 
     def test_release_layout_and_lookup_only(self):

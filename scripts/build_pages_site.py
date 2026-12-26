@@ -12,13 +12,20 @@ import shutil
 from string import Template
 from urllib.parse import quote, unquote, urlsplit
 
-from rebuild_leaderboard import ROOT, display_cpu
+from rebuild_leaderboard import ROOT, display_cpu, kernel_label
 
 CPU = "companions/paper1-cpu.html"
 GPU = "companions/paper2-gpu.html"
 PLOTLY_URL = "https://cdn.plot.ly/plotly-4.1.1.min.js"
 PLOTLY_SRI = "sha256-O24V1F27f8pb0glCkelh3cVHLNiHAJ5gCaVtq2aNch8="
 REPO = "https://github.com/tpn/perfecthash-benchmarks"
+
+
+def kernel_cell(run: dict, metric: str) -> str:
+    ns = run[f"{metric}_ns"]
+    if ns is None:
+        return "—"
+    return f"{ns:.3f}<small>{escape(kernel_label(run, metric))}</small>"
 
 
 def row(rank: int, run: dict) -> str:
@@ -29,7 +36,10 @@ def row(rank: int, run: dict) -> str:
             <td>{escape(run['os'])}<small>{escape(run['arch'])}</small></td>
             <td class="value"><strong>{run['best_ns']:.3f}</strong></td>
             <td class="value">{run['best_gkeys_s']:.2f}</td>
-            <td>{escape(run['best_hash'])}<small>{escape(run['best_tier'])}</small></td>
+            <td>{escape(run['best_hash'])}<small>{escape(run['best_tier'])}</small>
+                <small>{escape(run['winning_compiler'])}</small></td>
+            <td class="value">{kernel_cell(run, 'hk_best')}</td>
+            <td class="value">{kernel_cell(run, 'pilot_31k')}</td>
           </tr>"""
 
 

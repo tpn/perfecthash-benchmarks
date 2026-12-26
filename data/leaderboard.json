@@ -23,6 +23,8 @@
     "hk_best_ns": 0.04136385,
     "hk_best_gkeys_s": 24.175699312322234,
     "hk_best_isa": "AVX-512",
+    "hk_best_language": "C",
+    "hk_best_compiler": null,
     "hashes_best_ns": {
       "MultiplyShiftRX": 0.417159692,
       "MultiplyShiftR": 0.418650858,
@@ -39,7 +41,11 @@
       "MultiplyXorShiftMultiplyRX": 0.440051103,
       "Mulshrolate4RX": 0.445814257
     },
-    "pilot_31k_ns": 1.322370617
+    "pilot_31k_ns": 1.322370617,
+    "pilot_31k_tier": "CompactPilot_RawDog",
+    "pilot_31k_isa": "AVX-512",
+    "pilot_31k_language": null,
+    "pilot_31k_compiler": "RawDog JIT"
   },
   {
     "platform_slug": "intel-core-i9-14900k",
@@ -65,6 +71,8 @@
     "hk_best_ns": 0.101276002,
     "hk_best_gkeys_s": 9.874007467237895,
     "hk_best_isa": "AVX2",
+    "hk_best_language": "C++",
+    "hk_best_compiler": "MSVC 19.52.37032",
     "hashes_best_ns": {
       "MultiplyShiftRX": 0.438886381,
       "MultiplyShiftR": 0.446543719,
@@ -81,7 +89,11 @@
       "MultiplyXorShiftMultiplyRX": 0.562209827,
       "Mulshrolate4RX": 0.575106397
     },
-    "pilot_31k_ns": 1.523881412
+    "pilot_31k_ns": 1.523881412,
+    "pilot_31k_tier": "CompactPilot_RawDog",
+    "pilot_31k_isa": "AVX2",
+    "pilot_31k_language": null,
+    "pilot_31k_compiler": "RawDog JIT"
   },
   {
     "platform_slug": "apple-m1",
@@ -107,6 +119,8 @@
     "hk_best_ns": 0.108103597,
     "hk_best_gkeys_s": 9.25038599779432,
     "hk_best_isa": "NEON",
+    "hk_best_language": "C++",
+    "hk_best_compiler": "clang++",
     "hashes_best_ns": {
       "MultiplyShiftRX": 0.47169606,
       "MultiplyShiftR": 0.495204088,
@@ -123,7 +137,11 @@
       "MultiplyXorShiftMultiplyRX": 0.558852689,
       "Mulshrolate4RX": 0.570608718
     },
-    "pilot_31k_ns": 2.554658696
+    "pilot_31k_ns": 2.554658696,
+    "pilot_31k_tier": "CompactPilot_C_Prefetch",
+    "pilot_31k_isa": "Scalar",
+    "pilot_31k_language": "C++",
+    "pilot_31k_compiler": "clang++"
   },
   {
     "platform_slug": "arm-cortex-x925-gb10",
@@ -149,6 +167,8 @@
     "hk_best_ns": 0.07895735,
     "hk_best_gkeys_s": 12.66506538023376,
     "hk_best_isa": "NEON",
+    "hk_best_language": "C++",
+    "hk_best_compiler": "c++",
     "hashes_best_ns": {
       "MultiplyShiftRX": 0.503997937,
       "MultiplyShiftR": 0.50702863,
@@ -165,7 +185,11 @@
       "MultiplyXorShiftMultiplyRX": 0.51947382,
       "Mulshrolate4RX": 0.537271086
     },
-    "pilot_31k_ns": 2.394454854
+    "pilot_31k_ns": 2.394454854,
+    "pilot_31k_tier": "CompactPilot_C_Prefetch",
+    "pilot_31k_isa": "Scalar",
+    "pilot_31k_language": "C++",
+    "pilot_31k_compiler": "c++"
   },
   {
     "platform_slug": "intel-xeon-platinum-8570",
@@ -191,6 +215,8 @@
     "hk_best_ns": 0.091660471,
     "hk_best_gkeys_s": 10.909828294467307,
     "hk_best_isa": "AVX-512",
+    "hk_best_language": "C++",
+    "hk_best_compiler": "c++",
     "hashes_best_ns": {
       "MultiplyShiftRX": 0.642478882,
       "MultiplyShiftR": 0.633543977,
@@ -207,7 +233,11 @@
       "MultiplyXorShiftMultiplyRX": 0.835665463,
       "Mulshrolate4RX": 0.855280339
     },
-    "pilot_31k_ns": 2.16483902
+    "pilot_31k_ns": 2.16483902,
+    "pilot_31k_tier": "CompactPilot_RawDog",
+    "pilot_31k_isa": "AVX-512",
+    "pilot_31k_language": null,
+    "pilot_31k_compiler": "RawDog JIT"
   },
   {
     "platform_slug": "intel-xeon-platinum-8568cxl",
@@ -233,6 +263,8 @@
     "hk_best_ns": 0.117978956,
     "hk_best_gkeys_s": 8.47608788808065,
     "hk_best_isa": "AVX-512",
+    "hk_best_language": "C",
+    "hk_best_compiler": null,
     "hashes_best_ns": {
       "MultiplyShiftRX": 0.62046202,
       "MultiplyShiftR": 0.657894313,
@@ -249,7 +281,11 @@
       "MultiplyXorShiftMultiplyRX": 0.796721853,
       "Mulshrolate4RX": 0.818887832
     },
-    "pilot_31k_ns": 2.154523661
+    "pilot_31k_ns": 2.154523661,
+    "pilot_31k_tier": "CompactPilot_RawDog",
+    "pilot_31k_isa": "AVX-512",
+    "pilot_31k_language": null,
+    "pilot_31k_compiler": "RawDog JIT"
   },
   {
     "platform_slug": "amd-threadripper-pro-7975wx",
@@ -275,6 +311,8 @@
     "hk_best_ns": 0.056706975,
     "hk_best_gkeys_s": 17.634514978095726,
     "hk_best_isa": "AVX2",
+    "hk_best_language": "C++",
+    "hk_best_compiler": "MSVC 19.52.37029",
     "hashes_best_ns": {
       "MultiplyShiftRX": 0.678278953,
       "MultiplyShiftR": 0.63676812,
@@ -291,7 +329,11 @@
       "MultiplyXorShiftMultiplyRX": 0.621856461,
       "Mulshrolate4RX": 0.642813387
     },
-    "pilot_31k_ns": 1.268225887
+    "pilot_31k_ns": 1.268225887,
+    "pilot_31k_tier": "CompactPilot_RawDog",
+    "pilot_31k_isa": "AVX-512",
+    "pilot_31k_language": null,
+    "pilot_31k_compiler": "RawDog JIT"
   },
   {
     "platform_slug": "intel-xeon-6980p",
@@ -317,6 +359,8 @@
     "hk_best_ns": 0.139176744,
     "hk_best_gkeys_s": 7.185108454613654,
     "hk_best_isa": "AVX-512",
+    "hk_best_language": "C",
+    "hk_best_compiler": null,
     "hashes_best_ns": {
       "MultiplyShiftRX": 0.64039125,
       "MultiplyShiftR": 0.678915721,
@@ -333,7 +377,11 @@
       "MultiplyXorShiftMultiplyRX": 0.819391604,
       "Mulshrolate4RX": 0.839361136
     },
-    "pilot_31k_ns": 2.028545039
+    "pilot_31k_ns": 2.028545039,
+    "pilot_31k_tier": "CompactPilot_RawDog",
+    "pilot_31k_isa": "AVX2",
+    "pilot_31k_language": null,
+    "pilot_31k_compiler": "RawDog JIT"
   },
   {
     "platform_slug": "nvidia-grace-neoverse-v2",
@@ -359,6 +407,8 @@
     "hk_best_ns": 0.129451213,
     "hk_best_gkeys_s": 7.724917958088194,
     "hk_best_isa": "NEON",
+    "hk_best_language": "C++",
+    "hk_best_compiler": "c++",
     "hashes_best_ns": {
       "MultiplyShiftRX": 0.663782403,
       "MultiplyShiftR": 0.667264476,
@@ -375,7 +425,11 @@
       "MultiplyXorShiftMultiplyRX": 0.713563161,
       "Mulshrolate4RX": 0.743096305
     },
-    "pilot_31k_ns": 2.86757499
+    "pilot_31k_ns": 2.86757499,
+    "pilot_31k_tier": "CompactPilot_C_Prefetch",
+    "pilot_31k_isa": "Scalar",
+    "pilot_31k_language": "C++",
+    "pilot_31k_compiler": "c++"
   },
   {
     "platform_slug": "nvidia-grace-neoverse-v2",
@@ -401,6 +455,8 @@
     "hk_best_ns": 0.165390918,
     "hk_best_gkeys_s": 6.046281211160579,
     "hk_best_isa": "NEON",
+    "hk_best_language": "C",
+    "hk_best_compiler": null,
     "hashes_best_ns": {
       "MultiplyShiftRX": 0.675921299,
       "MultiplyShiftR": 0.683981655,
@@ -417,7 +473,11 @@
       "MultiplyXorShiftMultiplyRX": 0.723078411,
       "Mulshrolate4RX": 0.760962084
     },
-    "pilot_31k_ns": 3.145264683
+    "pilot_31k_ns": 3.145264683,
+    "pilot_31k_tier": "CompactPilot_C_Prefetch",
+    "pilot_31k_isa": "Scalar",
+    "pilot_31k_language": "C",
+    "pilot_31k_compiler": null
   },
   {
     "platform_slug": "nvidia-grace-neoverse-v2",
@@ -443,6 +503,8 @@
     "hk_best_ns": 0.168414025,
     "hk_best_gkeys_s": 5.9377477618030925,
     "hk_best_isa": "NEON",
+    "hk_best_language": "C",
+    "hk_best_compiler": "MSVC",
     "hashes_best_ns": {
       "MultiplyShiftRX": 0.676263864,
       "MultiplyShiftR": 0.68069706,
@@ -459,7 +521,11 @@
       "MultiplyXorShiftMultiplyRX": 0.730268249,
       "Mulshrolate4RX": 0.750822156
     },
-    "pilot_31k_ns": 3.426315071
+    "pilot_31k_ns": 3.426315071,
+    "pilot_31k_tier": "CompactPilot_C_Prefetch",
+    "pilot_31k_isa": "Scalar",
+    "pilot_31k_language": "C",
+    "pilot_31k_compiler": "MSVC"
   },
   {
     "platform_slug": "amd-threadripper-pro-7975wx",
@@ -485,6 +551,8 @@
     "hk_best_ns": 0.063898709,
     "hk_best_gkeys_s": 15.649768448373504,
     "hk_best_isa": "AVX2",
+    "hk_best_language": "C++",
+    "hk_best_compiler": "c++",
     "hashes_best_ns": {
       "MultiplyShiftRX": 0.746457474,
       "MultiplyShiftR": 0.752345564,
@@ -501,7 +569,11 @@
       "MultiplyXorShiftMultiplyRX": 0.723034079,
       "Mulshrolate4RX": 0.751704765
     },
-    "pilot_31k_ns": 1.506169491
+    "pilot_31k_ns": 1.506169491,
+    "pilot_31k_tier": "CompactPilot_RawDog",
+    "pilot_31k_isa": "AVX-512",
+    "pilot_31k_language": null,
+    "pilot_31k_compiler": "RawDog JIT"
   },
   {
     "platform_slug": "intel-xeon-w-2275",
@@ -527,6 +599,8 @@
     "hk_best_ns": 0.186067153,
     "hk_best_gkeys_s": 5.37440372401463,
     "hk_best_isa": "AVX-512",
+    "hk_best_language": "C",
+    "hk_best_compiler": null,
     "hashes_best_ns": {
       "MultiplyShiftRX": 0.831478108,
       "MultiplyShiftR": 0.832135027,
@@ -543,7 +617,11 @@
       "MultiplyXorShiftMultiplyRX": 1.136074929,
       "Mulshrolate4RX": 1.121268055
     },
-    "pilot_31k_ns": 2.533282632
+    "pilot_31k_ns": 2.533282632,
+    "pilot_31k_tier": "CompactPilot_RawDog",
+    "pilot_31k_isa": "AVX-512",
+    "pilot_31k_language": null,
+    "pilot_31k_compiler": "RawDog JIT"
   },
   {
     "platform_slug": "amd-epyc-9754",
@@ -569,6 +647,8 @@
     "hk_best_ns": 0.092933059,
     "hk_best_gkeys_s": 10.760433485784644,
     "hk_best_isa": "AVX2",
+    "hk_best_language": "C++",
+    "hk_best_compiler": "c++",
     "hashes_best_ns": {
       "MultiplyShiftRX": 1.082989425,
       "MultiplyShiftR": 1.087938483,
@@ -585,7 +665,11 @@
       "MultiplyXorShiftMultiplyRX": 1.045669977,
       "Mulshrolate4RX": 1.097034595
     },
-    "pilot_31k_ns": 2.101276002
+    "pilot_31k_ns": 2.101276002,
+    "pilot_31k_tier": "CompactPilot_RawDog",
+    "pilot_31k_isa": "AVX-512",
+    "pilot_31k_language": null,
+    "pilot_31k_compiler": "RawDog JIT"
   },
   {
     "platform_slug": "arm-cortex-a725-gb10",
@@ -611,6 +695,8 @@
     "hk_best_ns": 0.270951236,
     "hk_best_gkeys_s": 3.6907010086493943,
     "hk_best_isa": "NEON",
+    "hk_best_language": "C++",
+    "hk_best_compiler": "c++",
     "hashes_best_ns": {
       "MultiplyShiftRX": 1.245937581,
       "MultiplyShiftR": 1.251289657,
@@ -627,7 +713,11 @@
       "MultiplyXorShiftMultiplyRX": 1.211568223,
       "Mulshrolate4RX": 1.264250709
     },
-    "pilot_31k_ns": 4.207318045
+    "pilot_31k_ns": 4.207318045,
+    "pilot_31k_tier": "CompactPilot_C_Prefetch",
+    "pilot_31k_isa": "Scalar",
+    "pilot_31k_language": "C++",
+    "pilot_31k_compiler": "c++"
   },
   {
     "platform_slug": "intel-core-i9-11950h",
@@ -653,6 +743,8 @@
     "hk_best_ns": 0.288494363,
     "hk_best_gkeys_s": 3.466272233541007,
     "hk_best_isa": "AVX-512",
+    "hk_best_language": "C++",
+    "hk_best_compiler": "c++",
     "hashes_best_ns": {
       "MultiplyShiftRX": 1.46194706,
       "MultiplyShiftR": 1.579003579,
@@ -669,7 +761,11 @@
       "MultiplyXorShiftMultiplyRX": 1.922620583,
       "Mulshrolate4RX": 1.920782822
     },
-    "pilot_31k_ns": 4.536869016
+    "pilot_31k_ns": 4.536869016,
+    "pilot_31k_tier": "CompactPilot_RawDog",
+    "pilot_31k_isa": "AVX-512",
+    "pilot_31k_language": null,
+    "pilot_31k_compiler": "RawDog JIT"
   },
   {
     "platform_slug": "intel-xeon-e5-2698-v4",
@@ -695,6 +791,8 @@
     "hk_best_ns": 0.452732176,
     "hk_best_gkeys_s": 2.208811418784602,
     "hk_best_isa": "AVX2",
+    "hk_best_language": "C",
+    "hk_best_compiler": null,
     "hashes_best_ns": {
       "MultiplyShiftRX": 1.591855816,
       "MultiplyShiftR": 1.598449188,
@@ -711,7 +809,11 @@
       "MultiplyXorShiftMultiplyRX": 2.390334827,
       "Mulshrolate4RX": 2.341384286
     },
-    "pilot_31k_ns": 4.883274667
+    "pilot_31k_ns": 4.883274667,
+    "pilot_31k_tier": "CompactPilot_RawDog",
+    "pilot_31k_isa": "AVX2",
+    "pilot_31k_language": null,
+    "pilot_31k_compiler": "RawDog JIT"
   },
   {
     "platform_slug": "arm-cortex-a76-rpi5",
@@ -737,6 +839,8 @@
     "hk_best_ns": 0.484569634,
     "hk_best_gkeys_s": 2.063686887981924,
     "hk_best_isa": "NEON",
+    "hk_best_language": "C++",
+    "hk_best_compiler": "c++",
     "hashes_best_ns": {
       "MultiplyShiftRX": 1.898068739,
       "MultiplyShiftR": 1.922918816,
@@ -753,7 +857,11 @@
       "MultiplyXorShiftMultiplyRX": 2.209138026,
       "Mulshrolate4RX": 2.283321511
     },
-    "pilot_31k_ns": 8.746424995
+    "pilot_31k_ns": 8.746424995,
+    "pilot_31k_tier": "CompactPilot_C_Prefetch",
+    "pilot_31k_isa": "Scalar",
+    "pilot_31k_language": "C++",
+    "pilot_31k_compiler": "c++"
   },
   {
     "platform_slug": "arm-cortex-a76-bcm2712",
@@ -779,6 +887,8 @@
     "hk_best_ns": null,
     "hk_best_gkeys_s": null,
     "hk_best_isa": null,
+    "hk_best_language": null,
+    "hk_best_compiler": null,
     "hashes_best_ns": {
       "MultiplyShiftRX": 2.153166914,
       "MultiplyShiftR": 2.16733702,
@@ -795,7 +905,11 @@
       "MultiplyXorShiftMultiplyRX": null,
       "Mulshrolate4RX": null
     },
-    "pilot_31k_ns": 10.609548772
+    "pilot_31k_ns": 10.609548772,
+    "pilot_31k_tier": "CompactPilot_C_Prefetch",
+    "pilot_31k_isa": "Scalar",
+    "pilot_31k_language": "C",
+    "pilot_31k_compiler": null
   },
   {
     "platform_slug": "arm-cortex-a78ae-orin",
@@ -821,6 +935,8 @@
     "hk_best_ns": 0.691157505,
     "hk_best_gkeys_s": 1.4468482115375425,
     "hk_best_isa": "NEON",
+    "hk_best_language": "C",
+    "hk_best_compiler": null,
     "hashes_best_ns": {
       "MultiplyShiftRX": 2.79890218,
       "MultiplyShiftR": 2.806898053,
@@ -837,6 +953,10 @@
       "MultiplyXorShiftMultiplyRX": 3.210705765,
       "Mulshrolate4RX": 3.335415592
     },
-    "pilot_31k_ns": 9.40702332
+    "pilot_31k_ns": 9.40702332,
+    "pilot_31k_tier": "CompactPilot_C_Prefetch",
+    "pilot_31k_isa": "Scalar",
+    "pilot_31k_language": "C",
+    "pilot_31k_compiler": null
   }
 ]
