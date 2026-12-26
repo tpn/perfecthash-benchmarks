@@ -4,6 +4,7 @@
 """Rebuild data/leaderboard.{csv,json}, data/all_runs.{csv,json}, and README.md tables across longitudinal runs."""
 import argparse
 import csv
+from io import StringIO
 import json
 from pathlib import Path
 import re
@@ -47,6 +48,59 @@ def short_compiler(raw: str | None) -> str:
     if m:
         return f"rustc {m.group(1)}"
     return s[:28]
+
+
+# Fallback for runs without sampled target commands. The kernel entry
+# points moved from C to C++ without changing their tier names.
+KERNEL_LANGUAGES = {
+    "7481eea259da69a99d1c79136a0c17fc491a28fa": "C",
+    "ca03b8ccd5edf35497c3cecf240fe3545202e1de": "C",
+    "4b9f128ae7c4578dacff03708f8b33682287d42c": "C++",
+}
+
+
+def native_kernel(tc: dict, commit: str, source: str) -> tuple[str | None, str | None]:
+    """Identify the timed function from its own translation unit, independent of AOT."""
+    cmake = tc.get("cmake_configuration")
+    if not isinstance(cmake, dict):
+        cmake = {}
+    commands = cmake.get("sample_target_compile_commands")
+    if not isinstance(commands, dict):
+        commands = {}
+    language = KERNEL_LANGUAGES.get(commit)
+    command = ""
+    for suffix, lang in ((".cpp", "C++"), (".c", "C")):
+        sample = commands.get(source + suffix)
+        if isinstance(sample, str) and sample.strip():
+            language, command = lang, sample.strip()
+            break
+    if not language:
+        return None, None
+
+    key = "cxx_compiler" if language == "C++" else "c_compiler"
+    identity = cmake.get(key)
+    if isinstance(identity, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_+.-]*(?: [0-9][A-Za-z0-9_.+-]*)?", identity.strip()):
+        return language, short_compiler(identity)
+
+    # Some older Windows runs recorded the cl version under the C probe
+    # and used the same executable for both languages.
+    options = cmake.get("configure_cmd")
+    flag = "-DCMAKE_CXX_COMPILER=cl" if language == "C++" else "-DCMAKE_C_COMPILER=cl"
+    if not command:
+        return language, "MSVC" if isinstance(options, list) and flag in options else None
+    driver = command.split(maxsplit=1)[0].replace("\\", "/").rsplit("/", 1)[-1].strip('"')
+    if driver.lower() in ("cl", "cl.exe"):
+        banner = tc.get("compilers_and_tools", {}).get("cmake_c_compiler")
+        c_sample = commands.get("extra.c")
+        if isinstance(banner, str) and isinstance(c_sample, str) and c_sample.startswith(driver + " "):
+            version = re.search(r"Optimizing Compiler Version ([0-9.]+)", banner)
+            if version:
+                return language, f"MSVC {version[1]}"
+        return language, "MSVC"
+    # A generic c++ or cc driver does not establish a vendor or version.
+    if driver in ("cc", "c++", "gcc", "g++", "clang", "clang++", "clang-cl"):
+        return language, driver
+    return language, None
 
 
 def summarize_run(run_dir: Path) -> dict:
@@ -119,6 +173,20 @@ def summarize_run(run_dir: Path) -> dict:
         win_compiler = short_compiler(compilers.get("c_compiler") or compilers.get("cxx_compiler"))
 
     ph_commit = sub["perfecthash_commit"]
+    hk_isa = hk_best[1][1].get("isa") if hk_best else None
+    hk_language = hk_compiler = None
+    if hk_best:
+        source = {"AVX2": "GraphAvx", "AVX-512": "GraphAvx", "NEON": "GraphNeon",
+                  "Scalar": "GraphImpl3"}.get(hk_isa)
+        if source:
+            hk_language, hk_compiler = native_kernel(tc, ph_commit, source)
+
+    pilot = pilot_31k[1] if pilot_31k else {}
+    pilot_language = pilot_compiler = None
+    if pilot.get("tier") == "CompactPilot_RawDog":
+        pilot_compiler = "RawDog JIT"
+    elif pilot.get("tier") == "CompactPilot_C_Prefetch":
+        pilot_language, pilot_compiler = native_kernel(tc, ph_commit, "PilotMphf")
     return {
         "platform_slug": sub["platform_slug"],
         "cpu_model": sub.get("cpu_display") or hw.get("cpu_model") or sub["platform_slug"],
@@ -142,11 +210,35 @@ def summarize_run(run_dir: Path) -> dict:
         "jit_warm_us": warm_us,
         "hk_best_ns": hk_best[1][0] if hk_best else None,
         "hk_best_gkeys_s": (1.0 / hk_best[1][0]) if hk_best else None,
-        "hk_best_isa": hk_best[1][1].get("isa") if hk_best else None,
+        "hk_best_isa": hk_isa,
+        "hk_best_language": hk_language,
+        "hk_best_compiler": hk_compiler,
         "hashes_best_ns": {h: (best_31k[h][0] if h in best_31k else None) for h, _ in MAIN_HASHES},
         "hashes_jit_ns": {h: (jit_31k[h][0] if h in jit_31k else None) for h, _ in MAIN_HASHES},
         "pilot_31k_ns": pilot_31k[0] if pilot_31k else None,
+        "pilot_31k_tier": pilot.get("tier"),
+        "pilot_31k_isa": pilot.get("isa"),
+        "pilot_31k_language": pilot_language,
+        "pilot_31k_compiler": pilot_compiler,
     }
+
+
+def kernel_label(run: dict, metric: str) -> str:
+    isa = run[f"{metric}_isa"] or "—"
+    compiler = run[f"{metric}_compiler"] or "unknown"
+    if metric == "hk_best":
+        return f"{isa} · {compiler}"
+    if run["pilot_31k_tier"] == "CompactPilot_RawDog":
+        return f"{compiler} · {isa}"
+    return f"Prefetch · {isa} · {compiler}"
+
+
+def kernel_cell(run: dict, metric: str, *, throughput: bool = False) -> str:
+    ns = run[f"{metric}_ns"]
+    if ns is None:
+        return "—"
+    speed = f" (`{run['hk_best_gkeys_s']:.2f}`)" if throughput else ""
+    return f"`{ns:.3f}`{speed}<br>{kernel_label(run, metric)}"
 
 
 def fmt_ns(val: float | None, bold: bool = False) -> str:
@@ -183,7 +275,7 @@ def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
     lines = [BEGIN_MARKER, ""]
     lines.append("### 1. Fastest 31K Lookup Leaderboard (`128 KiB` Table — Best Validated Run per Platform/OS)")
     lines.append("")
-    lines.append("| Rank | CPU / Platform | OS (`Arch`) | Best (`ns/key`) | `Gkeys/s` | Winning Hash · Tier (`Compiler`) | Online JIT (`ns/key`) | SIMD `HashKeys` (`ns` · `Gk/s`) | `PerfectHash` SHA | By |")
+    lines.append("| Rank | CPU / Platform | OS (`Arch`) | Best (`ns/key`) | `Gkeys/s` | Winning Hash · Tier (Lookup Compiler) | Online JIT (`ns/key`) | `HashKeys` (`ns` · `Gk/s`) | `PerfectHash` SHA | By |")
     lines.append("| :---: | :--- | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :---: |")
 
     for idx, e in enumerate(leaders, 1):
@@ -191,9 +283,7 @@ def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
         if e["jit_best_ns"] is not None:
             us_part = f" ({e['jit_warm_us']:.0f} µs)" if e["jit_warm_us"] else ""
             jit_str = f"`{e['jit_best_ns']:.3f}`{us_part}"
-        hk_str = "—"
-        if e["hk_best_ns"] is not None:
-            hk_str = f"`{e['hk_best_ns']:.3f}` (`{e['hk_best_gkeys_s']:.2f}`)"
+        hk_str = kernel_cell(e, "hk_best", throughput=True)
         user = e["github_user"]
         sha8 = e["perfecthash_short_commit"]
         sha_full = e["perfecthash_commit"]
@@ -214,7 +304,7 @@ def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
         hvals = e["hashes_best_ns"]
         min_v = min(v for v in hvals.values() if v is not None)
         cells = [fmt_ns(hvals[h], bold=(hvals[h] == min_v)) for h, _ in MAIN_HASHES]
-        pilot_cell = fmt_ns(e["pilot_31k_ns"])
+        pilot_cell = kernel_cell(e, "pilot_31k")
         lines.append(f"| **{display_cpu(e)}** ({e['os']}) | " + " | ".join(cells) + f" | {pilot_cell} |")
 
     jit_entries = [e for e in leaders if e["jit_best_ns"] is not None]
@@ -240,8 +330,8 @@ def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
         lines.append("")
         lines.append("### 4. Longitudinal Revision & Compiler History (Platforms with Multiple Runs)")
         lines.append("")
-        lines.append("| CPU / Platform (`OS`) | Run Directory | `PerfectHash` SHA | Compiler | Best Lookup (`ns/key`) | Online JIT (`ns/key`) | SIMD `HashKeys` (`ns/key`) | By |")
-        lines.append("| :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: |")
+        lines.append("| CPU / Platform (`OS`) | Run Directory | `PerfectHash` SHA | Lookup Compiler | Best Lookup (`ns/key`) | Online JIT (`ns/key`) | `HashKeys` (`ns/key`) | CompactPilot (`ns/key`) | By |")
+        lines.append("| :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: |")
         for _, grp in sorted(multi.items()):
             for r in sorted(grp, key=lambda x: (x["run_id"], x["best_ns"])):
                 sha8 = r["perfecthash_short_commit"]
@@ -249,7 +339,8 @@ def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
                 lines.append(
                     f"| **{display_cpu(r)}** ({r['os']}) | [`{r['run_id']}`]({r['rel_path']}) | "
                     f"[`{sha8}`](https://github.com/tpn/perfecthash/commit/{sha_full}) | {r['winning_compiler']} | "
-                    f"`{r['best_ns']:.3f}` | {fmt_ns(r['jit_best_ns'])} | {fmt_ns(r['hk_best_ns'])} | @{r['github_user']} |"
+                    f"`{r['best_ns']:.3f}` | {fmt_ns(r['jit_best_ns'])} | "
+                    f"{kernel_cell(r, 'hk_best')} | {kernel_cell(r, 'pilot_31k')} | @{r['github_user']} |"
                 )
 
     lines.append("")
@@ -257,16 +348,17 @@ def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def write_csv(path: Path, cols: list[str], rows: list[dict]) -> None:
-    with path.open("w", encoding="utf-8", newline="") as fp:
-        writer = csv.DictWriter(fp, fieldnames=cols, extrasaction="ignore")
-        writer.writeheader()
-        for e in rows:
-            row = dict(e)
-            for k in ("best_ns", "best_gkeys_s", "jit_best_ns", "jit_warm_us", "hk_best_ns", "hk_best_gkeys_s", "pilot_31k_ns"):
-                if row.get(k) is not None:
-                    row[k] = f"{row[k]:.6f}"
-            writer.writerow(row)
+def render_csv(cols: list[str], rows: list[dict]) -> str:
+    fp = StringIO(newline="")
+    writer = csv.DictWriter(fp, fieldnames=cols, extrasaction="ignore")
+    writer.writeheader()
+    for e in rows:
+        row = dict(e)
+        for k in ("best_ns", "best_gkeys_s", "jit_best_ns", "jit_warm_us", "hk_best_ns", "hk_best_gkeys_s", "pilot_31k_ns"):
+            if row.get(k) is not None:
+                row[k] = f"{row[k]:.6f}"
+        writer.writerow(row)
+    return fp.getvalue()
 
 
 def main() -> None:
@@ -289,34 +381,30 @@ def main() -> None:
     after = readme_text.split(END_MARKER, 1)[1]
     updated_readme = before + block + after
 
-    lb_json = json.dumps(leaders, indent=2) + "\n"
-    all_json = json.dumps(all_runs, indent=2) + "\n"
     csv_cols = [
         "platform_slug", "cpu_model", "os", "arch", "github_user", "run_id",
         "perfecthash_commit", "winning_compiler",
         "best_ns", "best_gkeys_s", "best_hash", "best_tier", "best_isa",
         "jit_best_ns", "jit_warm_us", "hk_best_ns", "hk_best_gkeys_s", "pilot_31k_ns",
+        "hk_best_isa", "hk_best_language", "hk_best_compiler",
+        "pilot_31k_tier", "pilot_31k_isa", "pilot_31k_language", "pilot_31k_compiler",
     ]
 
+    outputs = {readme_path: updated_readme}
+    if leaders:
+        for name, rows in (("leaderboard", leaders), ("all_runs", all_runs)):
+            outputs[ROOT / f"data/{name}.json"] = json.dumps(rows, indent=2) + "\n"
+            outputs[ROOT / f"data/{name}.csv"] = render_csv(csv_cols, rows)
+
     if args.check:
-        if updated_readme != readme_text:
-            print("ERROR: README.md leaderboard is out of sync; run `python3 scripts/rebuild_leaderboard.py`.", file=sys.stderr)
-            sys.exit(1)
-        if leaders:
-            for fname, expected in (("data/leaderboard.json", lb_json), ("data/all_runs.json", all_json)):
-                p = ROOT / fname
-                if not p.is_file() or p.read_text(encoding="utf-8") != expected:
-                    print(f"ERROR: {fname} is out of sync; run `python3 scripts/rebuild_leaderboard.py`.", file=sys.stderr)
-                    sys.exit(1)
+        for path, expected in outputs.items():
+            if not path.is_file() or path.read_text(encoding="utf-8") != expected.replace("\r\n", "\n"):
+                sys.exit(f"ERROR: {path.relative_to(ROOT)} is out of sync. Run `python3 scripts/rebuild_leaderboard.py`.")
         print(f"Leaderboard check passed ({len(leaders)} platform/OS leader(s) across {len(all_runs)} total run(s)).")
         return
 
-    readme_path.write_text(updated_readme, encoding="utf-8")
-    if leaders:
-        (ROOT / "data/leaderboard.json").write_text(lb_json)
-        (ROOT / "data/all_runs.json").write_text(all_json)
-        write_csv(ROOT / "data/leaderboard.csv", csv_cols, leaders)
-        write_csv(ROOT / "data/all_runs.csv", csv_cols, all_runs)
+    for path, contents in outputs.items():
+        path.write_text(contents, encoding="utf-8", newline="")
     print(f"Rebuilt README.md leaderboard ({len(leaders)} platform/OS leader(s), {len(all_runs)} total run(s)).")
 
 
