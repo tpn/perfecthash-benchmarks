@@ -439,7 +439,13 @@ def main() -> None:
     if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?", gh_user):
         raise SystemExit(f"Invalid --github-user: {gh_user!r}")
 
-    hw = detect_hardware(args.platform_slug, args.cpu_name, pin_cpu=linux_pin)
+    probe_pin = affinity_label if os.name == "nt" and args.pin_cpu is not None else linux_pin
+    hw = detect_hardware(args.platform_slug, args.cpu_name, pin_cpu=probe_pin)
+    configured = hw.get("memory_configured_speed_mts")
+    rated = hw.get("memory_rated_speed_mts")
+    if configured and rated and configured < rated:
+        print(f"WARNING: Memory is running at {configured} MT/s below rated {rated} MT/s "
+              "(XMP/EXPO may be disabled in BIOS).", file=sys.stderr)
     slug = hw["platform_slug"]
     cache_dir = ROOT / ".cache"
     cache_dir.mkdir(parents=True, exist_ok=True)

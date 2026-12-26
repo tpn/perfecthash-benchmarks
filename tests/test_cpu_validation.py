@@ -96,6 +96,48 @@ class CpuValidationTests(unittest.TestCase):
             writer.writerows(self.rows)
         return "\n".join(validator.validate_run_dir(self.run, self.digest, data_root=self.run.parents[2]))
 
+    def test_optional_hardware(self):
+        self.prepare()
+        self.assertEqual(self.errors(), "")
+        self.hw.update(memory_type="DDR5", memory_total_bytes=64 << 30, memory_populated_dimms=2,
+                       memory_configured_speed_mts=4800, memory_rated_speed_mts=6000,
+                       cache_scope="Windows cache records for the pinned logical processor",
+                       asymmetric_l3=True, l3_min_slice_bytes=32 << 20, l3_max_slice_bytes=96 << 20,
+                       l3_total_bytes=128 << 20, l3_cache_bytes=96 << 20)
+        self.assertEqual(self.errors(), "")
+        for field, value in (
+            ("memory_total_bytes", True), ("memory_total_bytes", -1), ("memory_total_bytes", 1 << 64),
+            ("memory_populated_dimms", 0), ("memory_populated_dimms", 2.0),
+            ("memory_configured_speed_mts", "4800"), ("memory_rated_speed_mts", 4000),
+            ("memory_configured_speed_mts", 65535), ("memory_rated_speed_mts", None),
+            ("memory_type", "DDR5 private"), ("memory_type", []), ("memory_type", "Unknown"),
+            ("memory_part_number", "private"), ("SerialNumber", "private"), ("cache_scope", "private"),
+            ("cache_scope", "Linux cache records for the pinned logical processor"),
+            ("asymmetric_l3", 1), ("asymmetric_l3", False), ("l3_min_slice_bytes", 96 << 20),
+            ("l3_total_bytes", 96 << 20), ("l3_max_slice_bytes", -1), ("l3_cache_bytes", 128 << 20),
+        ):
+            with self.subTest(field=field, value=value), patch.dict(self.hw, {field: value}):
+                error = self.errors()
+                self.assertIn("hardware.json", error)
+                self.assertNotIn("private", error)
+        unpinned = {k: v for k, v in self.hw.items() if k != "cache_scope"}
+        with self.assertRaisesRegex(ValueError, "l3_cache_bytes"):
+            validator.validate_hardware(unpinned, "default")
+        unpinned["l3_cache_bytes"] = unpinned["l3_total_bytes"]
+        validator.validate_hardware(unpinned, "default")
+        self.hw.pop("l3_total_bytes")
+        self.assertIn("asymmetric_l3", self.errors())
+
+    def test_duplicate_hardware_field(self):
+        self.prepare()
+        self.assertEqual(self.errors(), "")
+        (self.run / "hardware.json").write_text('{"memory_type":"private","memory_type":"DDR4"}')
+        errors = validator.validate_run_dir(self.run, self.digest, data_root=self.run.parents[2])
+        self.assertIn("duplicate hardware field", errors[0])
+        (self.run / "hardware.json").write_text("[]")
+        errors = validator.validate_run_dir(self.run, self.digest, data_root=self.run.parents[2])
+        self.assertIn("must be JSON objects", errors[0])
+
     def test_frequency_rejection_preserves_previous_run(self):
         destination = self.run
         (destination / "submission.json").write_text("{}")

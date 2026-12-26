@@ -13,7 +13,9 @@ import re
 import sys
 
 from benchmark_paths import MOUNT_ROOT, PROFILE_ROOT, REDACTED
+from cache_topology import LINUX_CACHE_SCOPE, WINDOWS_CACHE_SCOPE
 from linux_cpu import linux_summary
+from memory_info import MAX_MEMORY_BYTES, MAX_MODULES, MEMORY_TYPES, SPEED_RANGE
 from raw_measurements import raw_measurements
 from windows_cpu import windows_affinity, windows_summary
 
@@ -441,6 +443,62 @@ def validate_cpu_results(raw_dir: Path, sub: dict, hw: dict, toolchain: dict, ro
         raise ValueError("measured_rows differs from results.csv")
 
 
+def hardware_object(pairs: list[tuple]) -> dict:
+    # Reject shadowed values before a duplicate name can hide private data.
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate hardware field")
+    return obj
+
+
+def validate_hardware(hw: dict, affinity: str) -> None:
+    """Accept historical captures and only aggregate RAM and cache fields."""
+    slices = ("l3_min_slice_bytes", "l3_max_slice_bytes", "l3_total_bytes")
+    limits = {
+        "memory_total_bytes": (1, MAX_MEMORY_BYTES),
+        "memory_populated_dimms": (1, MAX_MODULES),
+        "memory_configured_speed_mts": SPEED_RANGE,
+        "memory_rated_speed_mts": SPEED_RANGE,
+        **{key: (1, 1 << 40) for key in (*slices, "l1d_cache_bytes", "l2_cache_bytes", "l3_cache_bytes")},
+    }
+    allowed = {
+        "platform_slug", "cpu_model", "os", "arch", "logical_cpus", "physical_cpus",
+        "performance_cores", "efficiency_cores", "page_size_bytes", "max_clock_mhz",
+        "microarchitecture", "governor", "scaling_max_mhz", "energy_performance_preference",
+        "memory_type", "asymmetric_l3", "cache_scope", *limits,
+    }
+    if hw.keys() - allowed or any(isinstance(value, (list, dict)) for value in hw.values()):
+        raise ValueError("unexpected hardware field (only aggregate hardware details are allowed)")
+    for key, (low, high) in limits.items():
+        if key in hw and (type(hw[key]) is not int or not low <= hw[key] <= high):
+            raise ValueError(f"{key} must be an integer in {low}..{high}")
+    if "memory_type" in hw and hw["memory_type"] not in MEMORY_TYPES:
+        raise ValueError("invalid memory_type")
+    if hw.get("memory_rated_speed_mts", SPEED_RANGE[1]) < hw.get("memory_configured_speed_mts", 0):
+        raise ValueError("memory_rated_speed_mts below configured speed")
+
+    pinned = affinity != "default"
+    if "cache_scope" in hw:
+        os_name = hw.get("os")
+        scope = {"Windows": WINDOWS_CACHE_SCOPE, "Linux": LINUX_CACHE_SCOPE, "WSL2": LINUX_CACHE_SCOPE}
+        if not pinned or os_name not in scope or hw["cache_scope"] != scope[os_name]:
+            raise ValueError("invalid cache_scope for platform or affinity")
+    if type(hw.get("asymmetric_l3", False)) is not bool:
+        raise ValueError("asymmetric_l3 must be a boolean")
+    if hw.get("asymmetric_l3"):
+        if not all(key in hw for key in slices):
+            raise ValueError("asymmetric_l3 requires minimum, maximum and total L3 sizes")
+        low, high, total = (hw[key] for key in slices)
+        if low >= high or low + high > total:
+            raise ValueError("inconsistent asymmetric_l3 slice sizes or total")
+        if "l3_cache_bytes" in hw:
+            size = hw["l3_cache_bytes"]
+            if not (low <= size <= high if pinned else size == total):
+                raise ValueError("inconsistent l3_cache_bytes for affinity")
+    elif any(key in hw for key in slices):
+        raise ValueError("L3 slice sizes require asymmetric_l3")
+
+
 def validate_run_dir(run_dir: Path, manifest_sha: str, *, data_root: Path | None = None) -> list[str]:
     errors: list[str] = []
     rel = run_dir.relative_to(data_root or ROOT / "data")
@@ -472,7 +530,7 @@ def validate_run_dir(run_dir: Path, manifest_sha: str, *, data_root: Path | None
 
     try:
         sub = json.loads(sub_path.read_text())
-        hw = json.loads(hw_path.read_text())
+        hw = json.loads(hw_path.read_text(), object_pairs_hook=hardware_object)
         tc = json.loads(tc_path.read_text())
     except Exception as exc:
         return [f"{run_dir}: malformed JSON: {exc}"]
@@ -494,6 +552,11 @@ def validate_run_dir(run_dir: Path, manifest_sha: str, *, data_root: Path | None
         errors.append(f"{sub_path}: manifest_sha256 mismatch ({sub.get('manifest_sha256')} != {manifest_sha})")
     if hw.get("platform_slug") != slug:
         errors.append(f"{hw_path}: platform_slug {hw.get('platform_slug')!r} != directory {slug!r}")
+
+    try:
+        validate_hardware(hw, sub.get("affinity", "default"))
+    except ValueError as exc:
+        errors.append(f"{hw_path}: {exc}")
 
     # Validate toolchain.json provenance & compilation flag capture
     ph_src_meta = tc.get("perfecthash_source", {})

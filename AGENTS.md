@@ -54,13 +54,19 @@ What `scripts/run_benchmark.py` does automatically:
 4. Captures **both JSON and CSV** (+ raw per-sample JSONL) into a commit-tagged, non-clobbering directory `data/<platform-slug>/<contributor-github-username>/<YYYYMMDD-os-arch-ph_short8>/`:
    - `submission.json` (provenance, exact 40-char `tpn/perfecthash` git SHA, compiler summary, manifest SHA-256)
    - `toolchain.json` (**complete reproducibility recipe**: exact `c`/`c++`/`rustc`/`llvm`/`cmake`/`ninja` versions, full CMake `-D` flags & target compile command lines, exact AOT compilation flags & commands per tier, and exact benchmark CLI & API flags)
-   - `hardware.json` (sanitized CPU, core/P-E topology, L1d/L2/L3 cache sizes, clock MHz, page size)
+   - `hardware.json` (sanitized CPU, core/P-E topology, pinned L1d/L2/L3 sizes, asymmetric L3 slices, clock MHz, page size, and optional RAM capacity, type, module count and configured/rated MT/s)
    - `results.csv` (normalized medians, `Q1`, `Q3`, `min` `ns/key` & `Gkeys/s`)
    - `raw/{aot,online,extra}.jsonl` & `raw/aot-build.json` (raw 9-sample nanosecond arrays & AOT build timings)
 5. Runs `scripts/validate_submission.py` and regenerates `data/leaderboard.{json,csv}`, `data/all_runs.{json,csv}`, and `README.md` via `scripts/rebuild_leaderboard.py`.
 
 > **Logging New Runs When Upstream `tpn/perfecthash` Updates Land**:
 > Pass `--perfecthash-ref main --refresh-perfecthash` (or bump `harness/baseline_revision.json`) to benchmark a new commit or release. Because run directories include the 8-char `PerfectHash` commit SHA (`YYYYMMDD-<os>-<arch>-<sha8>`, auto-suffixed `-r2` if re-run with a different compiler on the same commit), new runs accumulate longitudinally without overwriting prior runs, and `README.md` automatically renders a **Longitudinal Revision & Compiler History** table!
+
+Before comparing results, check the memory speeds and the L3 size for the
+selected processor in `hardware.json`. If the runner warns that RAM is below
+its rating, verify the intended XMP/EXPO setting. Leave unavailable fields
+absent. Never attach module identifiers, firmware dumps or raw OS inventory.
+See [memory and cache metadata](agents/submission-and-privacy.md#memory-and-cache-metadata).
 
 ### Step 5 — Verify Zero PII & Open a Pull Request
 Follow [`agents/submission-and-privacy.md`](agents/submission-and-privacy.md):
