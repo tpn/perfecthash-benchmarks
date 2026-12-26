@@ -64,6 +64,17 @@ class KernelAttributionTests(unittest.TestCase):
         self.assertEqual(run["pilot_31k_language"], "C++")
         self.assertEqual(lb.kernel_label(run, "pilot_31k"), "Prefetch · Scalar · Clang 18")
 
+    def test_scalar_on_new_revision(self):
+        submission = self.run / "submission.json"
+        sub = json.loads(submission.read_text())
+        sub["perfecthash_commit"] = "a" * 40
+        submission.write_text(json.dumps(sub))
+        self.cmake["sample_target_compile_commands"] = {"GraphImpl3.cpp": "clang++ -O3"}
+        (self.run / "toolchain.json").write_text(json.dumps({"cmake_configuration": self.cmake}))
+        run = self.summary("Uniform32_31016,MultiplyShiftRX,HashKeys,Scalar,0.2\n")
+        self.assertEqual(run["hk_best_language"], "C++")
+        self.assertEqual(run["hk_best_compiler"], "Clang 18")
+
     def test_archived_drivers(self):
         commands = {"GraphNeon.cpp": "/usr/bin/c++ -O3", "extra.c": "cl.exe /O2",
                     "GraphAvx.cpp": "cl.exe /TP", "PilotMphf.c": "/usr/bin/cc -O3"}
@@ -79,7 +90,8 @@ class KernelAttributionTests(unittest.TestCase):
         self.assertEqual(lb.native_kernel(tc, CURRENT, "GraphNeon"), ("C++", None))
 
     def test_exports_and_sync_check(self):
-        self.summary("Uniform32_31016,MultiplyShiftRX,HashKeys,NEON,0.2\n")
+        run = self.summary("Uniform32_31016,MultiplyShiftRX,HashKeys,NEON,0.2\n")
+        self.assertIn("NEON · Clang 18 build", pages.row(1, run))
         with patch.object(sys, "argv", ["rebuild_leaderboard.py"]):
             lb.main()
             sys.argv.append("--check")
@@ -98,3 +110,17 @@ class KernelAttributionTests(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, csv_path.name):
                     lb.main()
                 csv_path.write_bytes(original)
+
+
+    def test_empty_exports_replace_stale_results(self):
+        self.summary("")
+        with patch.object(sys, "argv", ["rebuild_leaderboard.py"]):
+            lb.main()
+            (self.run / "submission.json").unlink()
+            lb.main()
+            sys.argv.append("--check")
+            lb.main()
+            for table in ("leaderboard", "all_runs"):
+                path = lb.ROOT / f"data/{table}.csv"
+                self.assertEqual(len(path.read_bytes().splitlines()), 1)
+                self.assertEqual(json.loads(path.with_suffix(".json").read_bytes()), [])

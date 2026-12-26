@@ -217,7 +217,9 @@ def extract_cmake_compile_samples(build_dir: Path, replacements: list[tuple[str,
     online = core if os.name == "nt" else "PerfectHashOnline"
     targets = {
         "Graph.c": core, "GraphAvx.c": core, "GraphAvx.cpp": core,
-        "GraphNeon.c": core, "GraphNeon.cpp": core, "PilotMphf.cpp": core,
+        "GraphNeon.c": core, "GraphNeon.cpp": core,
+        "GraphImpl3.c": core, "GraphImpl3.cpp": core,
+        "PilotMphf.c": core, "PilotMphf.cpp": core,
         "ChmOnline01RawDog.c": online, "PerfectHashOnlineJit.c": online,
         "online.cpp": "online", "meta.c": "online", "extra.c": "extra",
     }

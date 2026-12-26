@@ -43,7 +43,7 @@
           <tr><th scope="col">Rank</th><th scope="col">CPU &amp; platform</th><th scope="col">OS</th>
               <th scope="col" class="value">ns/key ↓</th><th scope="col" class="value">Gkeys/s</th>
               <th scope="col">Lookup &amp; compiler</th>
-              <th scope="col" class="value">HashKeys (ns/key)</th>
+              <th scope="col" class="value">HashKeys (ns/key)<br>ISA · Build compiler</th>
               <th scope="col" class="value">CompactPilot (ns/key)</th></tr>
         </thead>
         <tbody>
@@ -51,8 +51,10 @@
         </tbody>
       </table>
     </div>
-    <p>Each timing shows its own compiler or JIT. A driver name such as <code>c++</code> identifies
-       the executable only. Unknown means the compiler was not recorded. A dash marks a missing measurement.</p>
+    <p>HashKeys lists the compiler that built the entry point. NEON can dispatch to generated code at runtime.
+       CompactPilot identifies the winning prefetch or JIT implementation. A driver name such as
+       <code>c++</code> identifies the executable only. Unknown means the compiler was not recorded.
+       A dash marks a missing measurement.</p>
     <p><a href="https://github.com/tpn/perfecthash-benchmarks/blob/main/data/leaderboard.csv">Leaders (CSV)</a>
        · <a href="https://github.com/tpn/perfecthash-benchmarks/blob/main/data/leaderboard.json">Leaders (JSON)</a>
        · <a href="https://github.com/tpn/perfecthash-benchmarks/blob/main/data/all_runs.csv">All runs (CSV)</a>

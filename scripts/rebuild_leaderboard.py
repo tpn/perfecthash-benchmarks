@@ -60,7 +60,7 @@ KERNEL_LANGUAGES = {
 
 
 def native_kernel(tc: dict, commit: str, source: str) -> tuple[str | None, str | None]:
-    """Identify the timed function from its own translation unit, independent of AOT."""
+    """Identify the native entry point build, independent of AOT lookup and JIT dispatch."""
     cmake = tc.get("cmake_configuration")
     if not isinstance(cmake, dict):
         cmake = {}
@@ -79,7 +79,8 @@ def native_kernel(tc: dict, commit: str, source: str) -> tuple[str | None, str |
 
     key = "cxx_compiler" if language == "C++" else "c_compiler"
     identity = cmake.get(key)
-    if isinstance(identity, str) and re.fullmatch(r"[A-Za-z][A-Za-z0-9_+.-]*(?: [0-9][A-Za-z0-9_.+-]*)?", identity.strip()):
+    if isinstance(identity, str) and re.fullmatch(
+            r"[A-Za-z][A-Za-z0-9_+.-]*(?: [0-9][A-Za-z0-9_.+-]*)?", identity.strip()):
         return language, short_compiler(identity)
 
     # Some older Windows runs recorded the cl version under the C probe
@@ -227,6 +228,10 @@ def kernel_label(run: dict, metric: str) -> str:
     isa = run[f"{metric}_isa"] or "—"
     compiler = run[f"{metric}_compiler"] or "unknown"
     if metric == "hk_best":
+        # GraphHashKeys_NEON may dispatch a generated inner loop. The
+        # captured command establishes the build of the entry point only.
+        if isa == "NEON":
+            return f"NEON · {compiler} build" if run["hk_best_compiler"] else "NEON · unknown build"
         return f"{isa} · {compiler}"
     if run["pilot_31k_tier"] == "CompactPilot_RawDog":
         return f"{compiler} · {isa}"
@@ -275,7 +280,7 @@ def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
     lines = [BEGIN_MARKER, ""]
     lines.append("### 1. Fastest 31K Lookup Leaderboard (`128 KiB` Table — Best Validated Run per Platform/OS)")
     lines.append("")
-    lines.append("| Rank | CPU / Platform | OS (`Arch`) | Best (`ns/key`) | `Gkeys/s` | Winning Hash · Tier (Lookup Compiler) | Online JIT (`ns/key`) | `HashKeys` (`ns` · `Gk/s`) | `PerfectHash` SHA | By |")
+    lines.append("| Rank | CPU / Platform | OS (`Arch`) | Best (`ns/key`) | `Gkeys/s` | Winning Hash · Tier (Lookup Compiler) | Online JIT (`ns/key`) | `HashKeys` (`ns` · `Gk/s`)<br>ISA · Build Compiler | `PerfectHash` SHA | By |")
     lines.append("| :---: | :--- | :---: | :---: | :---: | :--- | :---: | :---: | :---: | :---: |")
 
     for idx, e in enumerate(leaders, 1):
@@ -330,7 +335,7 @@ def render_markdown(leaders: list[dict], all_runs: list[dict]) -> str:
         lines.append("")
         lines.append("### 4. Longitudinal Revision & Compiler History (Platforms with Multiple Runs)")
         lines.append("")
-        lines.append("| CPU / Platform (`OS`) | Run Directory | `PerfectHash` SHA | Lookup Compiler | Best Lookup (`ns/key`) | Online JIT (`ns/key`) | `HashKeys` (`ns/key`) | CompactPilot (`ns/key`) | By |")
+        lines.append("| CPU / Platform (`OS`) | Run Directory | `PerfectHash` SHA | Lookup Compiler | Best Lookup (`ns/key`) | Online JIT (`ns/key`) | `HashKeys` (`ns/key`)<br>ISA · Build Compiler | CompactPilot (`ns/key`) | By |")
         lines.append("| :--- | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: |")
         for _, grp in sorted(multi.items()):
             for r in sorted(grp, key=lambda x: (x["run_id"], x["best_ns"])):
@@ -391,10 +396,9 @@ def main() -> None:
     ]
 
     outputs = {readme_path: updated_readme}
-    if leaders:
-        for name, rows in (("leaderboard", leaders), ("all_runs", all_runs)):
-            outputs[ROOT / f"data/{name}.json"] = json.dumps(rows, indent=2) + "\n"
-            outputs[ROOT / f"data/{name}.csv"] = render_csv(csv_cols, rows)
+    for name, rows in (("leaderboard", leaders), ("all_runs", all_runs)):
+        outputs[ROOT / f"data/{name}.json"] = json.dumps(rows, indent=2) + "\n"
+        outputs[ROOT / f"data/{name}.csv"] = render_csv(csv_cols, rows)
 
     if args.check:
         for path, expected in outputs.items():
@@ -403,6 +407,7 @@ def main() -> None:
         print(f"Leaderboard check passed ({len(leaders)} platform/OS leader(s) across {len(all_runs)} total run(s)).")
         return
 
+    (ROOT / "data").mkdir(exist_ok=True)
     for path, contents in outputs.items():
         path.write_text(contents, encoding="utf-8", newline="")
     print(f"Rebuilt README.md leaderboard ({len(leaders)} platform/OS leader(s), {len(all_runs)} total run(s)).")
