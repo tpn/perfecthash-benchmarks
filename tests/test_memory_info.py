@@ -7,6 +7,7 @@ from io import StringIO
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 from types import SimpleNamespace
 import unittest
@@ -16,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import memory_info as memory  # noqa: E402
 import normalize_slug as slug  # noqa: E402
 import run_benchmark as runner  # noqa: E402
+import validate_submission as validator  # noqa: E402
 
 
 class WindowsMemoryTests(unittest.TestCase):
@@ -26,6 +28,7 @@ class WindowsMemoryTests(unittest.TestCase):
             ("F5-6000", "DDR5", 6000), ("F4-3600", "DDR4", 3600),
             ("CMK0GX5M0B6000", "DDR5", 6000), ("CT0G56C0U5", "DDR5", 5600),
             ("CP0G5600", "DDR5", 5600),
+            ("KF426C", "DDR4", None), ("KF585C", "DDR5", None),
             ("F4-5600", "DDR4", None), ("KF530C", "DDR5", None),
             ("F5-12001", "DDR5", None), ("F5-4800", "DDR4", None),
             ("other6000", "DDR5", None), ("F5-6000", None, None),
@@ -46,7 +49,10 @@ function Get-CimInstance($ClassName, $Property) {
 }
 """
         def run(cmd):
-            raw = slug._run_text([*cmd[:-1], mock + cmd[-1]])
+            # This tests the projection with a fake cmdlet. Check the
+            # production timeout separately without depending on CI load.
+            raw = subprocess.check_output([*cmd[:-1], mock + cmd[-1]], text=True,
+                                          stdin=subprocess.DEVNULL, timeout=15)
             self.assertNotIn("KF560C", raw)
             self.assertNotIn("private", raw)
             return raw
@@ -62,6 +68,7 @@ function Get-CimInstance($ClassName, $Property) {
                   patch.object(slug, "_run_text", return_value=json.dumps(payload)) as cim,
                   patch.object(slug, "windows_topology", return_value={"l3_cache_bytes": 96 << 20}) as topology):
                 info = slug.detect_hardware(pin_cpu=pin)
+                validator.validate_hardware(info, "0:10")
                 topology.assert_called_once_with("0:10")
                 cim.assert_called_once()
                 self.assertIn("-NonInteractive", cim.call_args.args[0])
@@ -111,6 +118,7 @@ function Get-CimInstance($ClassName, $Property) {
             self.assertIn("CIM unavailable", stderr.getvalue())
             self.assertEqual(ps.call_count, 1)
             self.assertEqual(ps.call_args.kwargs["timeout"], 3)
+            self.assertEqual(ps.call_args.kwargs["stdin"], subprocess.DEVNULL)
             self.assertEqual(info["cpu_model"], "AMD Ryzen 9 7950X3D")
             self.assertEqual(info["platform_slug"], "amd-ryzen-9-7950x3d")
             registry.QueryValueEx.side_effect = OSError
@@ -120,8 +128,9 @@ function Get-CimInstance($ClassName, $Property) {
         mixed = memory.summarize_modules([dict(type="DDR4", configured=3200, speed=3200),
                                           dict(type="DDR5", configured=4800, speed=5600)])
         self.assertEqual(mixed, {"memory_populated_dimms": 2, "memory_rated_speed_mts": 5600})
-        overclocked = memory.summarize_modules([dict(configured=6400, speed=4800)])
-        self.assertNotIn("memory_rated_speed_mts", overclocked)
+        for rates in ((6400,), (4800, 6400)):
+            overclocked = memory.summarize_modules([dict(configured=rate, speed=4800) for rate in rates])
+            self.assertNotIn("memory_rated_speed_mts", overclocked)
 
     def test_cli(self):
         with (patch.object(slug.platform, "system", return_value="Windows"),
@@ -167,6 +176,23 @@ class MacMemoryTests(unittest.TestCase):
                              {"memory_type": kind, "memory_total_bytes": 16 << 30})
         for groups in ([], [dict(dimm_type="Unknown")], 1):
             self.assertEqual(self.probe(groups), {"memory_total_bytes": 16 << 30})
+
+    def test_darwin_probe(self):
+        def run(cmd):
+            if cmd[-1] == "hw.memsize":
+                return str(16 << 30)
+            if cmd[0] == "system_profiler":
+                return json.dumps({"SPMemoryDataType": [{"dimm_type": "LPDDR5X"}]})
+            return ""
+
+        with (patch.object(slug.platform, "system", return_value="Darwin"),
+              patch.object(slug, "_run_text", side_effect=run)):
+            hw = slug.detect_hardware()
+        validator.validate_hardware(hw, "default")
+        self.assertEqual(hw["os"], "macOS")
+        self.assertEqual(hw["memory_total_bytes"], 16 << 30)
+        self.assertEqual(hw["memory_type"], "LPDDR5X")
+        self.assertNotIn("memory_configured_speed_mts", hw)
 
     def test_intel_banks(self):
         bank = dict(dimm_size="8 GB", dimm_type="DDR4", dimm_speed="2667 MHz")

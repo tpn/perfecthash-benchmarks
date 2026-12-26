@@ -36,16 +36,22 @@ def _number(value: object, lower: int = 1, upper: int = MAX_MEMORY_BYTES) -> int
     return value if type(value) is int and lower <= value <= upper else None
 
 
-# Anchored product families only. Share the rules with PowerShell so that
-# even the private CIM subprocess returns only a number for the speed grade.
-_GRADE_PATTERNS = (
-    (r"^KF{gen}([0-9]{2,3})[A-Z]", 100),
-    (r"^F{gen}-([0-9]{4,5})(?![0-9])", 1),
-    (r"^CM[A-Z][0-9]+GX{gen}M[0-9]+[A-Z]?([0-9]{4,5})(?![0-9])", 1),
-    (r"^C[TP](?:[0-9]+K)?[0-9]+G([0-9]{2,3})[A-Z][0-9]+[A-Z]{gen}", 100),
-    (r"^C[TP](?:[0-9]+K)?[0-9]+G(?:[A-Z]{gen})?([0-9]{4,5})(?![0-9])", 1),
-)
 _GRADE_RANGES = {"DDR4": (1600, 5333), "DDR5": (3200, 12000)}
+
+
+def _grade_patterns(kind: str) -> tuple[tuple[str, int], ...]:
+    """Share anchored product family rules with the private CIM projection."""
+    gen = kind[-1]
+    # Only use unambiguous hundred-MT/s bins. Some short Kingston codes
+    # truncate fractional hundreds, e.g. DDR4-2666 is encoded as 26.
+    bins = "24|30|32|36|40|44|46|48|50" if kind == "DDR4" else "48|[5-9][02468]|1[01][02468]|120"
+    return (
+        (rf"^KF{gen}({bins})[A-Z]", 100),
+        (rf"^F{gen}-([0-9]{{4,5}})(?![0-9])", 1),
+        (rf"^CM[A-Z][0-9]+GX{gen}M[0-9]+[A-Z]?([0-9]{{4,5}})(?![0-9])", 1),
+        (rf"^C[TP](?:[0-9]+K)?[0-9]+G({bins})[A-Z][0-9]+[A-Z]{gen}", 100),
+        (rf"^C[TP](?:[0-9]+K)?[0-9]+G(?:[A-Z]{gen})?([0-9]{{4,5}})(?![0-9])", 1),
+    )
 
 
 def _grade(value: object, kind: str | None, configured: int | None) -> int | None:
@@ -58,8 +64,8 @@ def _grade(value: object, kind: str | None, configured: int | None) -> int | Non
 
 def rated_from_part(part: str, kind: str | None, configured: int | None) -> int | None:
     if kind in _GRADE_RANGES:
-        for pattern, scale in _GRADE_PATTERNS:
-            match = re.match(pattern.replace("{gen}", kind[-1]), part.strip().upper())
+        for pattern, scale in _grade_patterns(kind):
+            match = re.match(pattern, part.strip().upper())
             if match:
                 return _grade(int(match[1]) * scale, kind, configured)
     return None
@@ -81,10 +87,10 @@ def summarize_modules(modules: list[dict], total_bytes: int | None = None) -> di
         result["memory_type"] = types.pop()
     configured = {_number(m.get("configured"), *SPEED_RANGE) for m in modules} - {None}
     if len(configured) == 1:
-        result["memory_configured_speed_mts"] = configured.pop()
+        result["memory_configured_speed_mts"] = next(iter(configured))
     rated = max((_number(m.get(k), *SPEED_RANGE) or 0 for m in modules
                  for k in ("speed", "grade")), default=0)
-    if rated and rated >= result.get("memory_configured_speed_mts", 0):
+    if rated and rated >= max(configured, default=0):
         result["memory_rated_speed_mts"] = rated
     return result
 
@@ -92,8 +98,7 @@ def summarize_modules(modules: list[dict], total_bytes: int | None = None) -> di
 def _cim_command() -> str:
     rules = []
     for code in (26, 34):
-        for pattern, scale in _GRADE_PATTERNS:
-            regex = pattern.replace("{gen}", SMBIOS_TYPES[code][-1])
+        for regex, scale in _grade_patterns(SMBIOS_TYPES[code]):
             rules.append(f"if (!$grade -and $_.SMBIOSMemoryType -eq {code} -and $part -match '{regex}') "
                          f"{{ $grade = [int]$Matches[1] * {scale} }}")
     return """

@@ -10,6 +10,8 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import linux_memory as linux  # noqa: E402
+import normalize_slug as slug  # noqa: E402
+import validate_submission as validator  # noqa: E402
 
 
 def device(size=0x7fff, speed=4800, configured=4800):
@@ -42,6 +44,24 @@ class LinuxMemoryTests(unittest.TestCase):
             self.run.assert_not_called()
             linux.MEMINFO.unlink()
             self.assertEqual(linux.linux_memory(self.run), {})
+
+    def test_wsl_pin_and_guest_capacity(self):
+        cpu_root = linux.MEMORY.parent / "cpu"
+        cache = cpu_root / "cpu6/cache/index3"
+        cache.mkdir(parents=True)
+        for name, value in (("level", "3"), ("type", "Unified"), ("size", "32M")):
+            (cache / name).write_text(value)
+        with (patch.object(slug, "LINUX_CPU_ROOT", cpu_root),
+              patch.object(slug.platform, "system", return_value="Linux"),
+              patch.object(slug.platform, "release", return_value="microsoft"),
+              patch.object(slug, "_lscpu", return_value=("Sample", None)),
+              patch.object(linux.os, "geteuid", create=True, return_value=1000)):
+            hw = slug.detect_hardware(pin_cpu="6")
+        validator.validate_hardware(hw, "6")
+        self.assertEqual(hw["os"], "WSL2")
+        self.assertEqual(hw["memory_total_bytes"], 1000000 * 1024)
+        self.assertEqual(hw["cache_scope"], "Linux cache records for the pinned logical processor")
+        self.assertEqual(hw["l3_cache_bytes"], 32 << 20)
 
     def test_online_blocks_and_holes(self):
         for i, state in enumerate(("online", "offline", "online")):
@@ -121,6 +141,14 @@ class LinuxMemoryTests(unittest.TestCase):
             self.assertEqual(info["memory_populated_dimms"], 1)
             self.assertEqual(info["memory_rated_speed_mts"], 5600)
             self.run.return_value = "Header and Data:\n\tbroken"
+            self.assertEqual(linux.linux_memory(self.run), {"memory_total_bytes": 1000000 * 1024})
+
+    def test_partial_edac_coverage(self):
+        path = linux.EDAC / "mc0" / "dimm0"
+        path.mkdir(parents=True)
+        (path / "dimm_mem_type").write_text("Unbuffered-DDR4")
+        for size in ("512", "2048", "unknown"):
+            (path / "size").write_text(size)
             self.assertEqual(linux.linux_memory(self.run), {"memory_total_bytes": 1000000 * 1024})
 
     def test_edac_dimms_vs_ranks(self):

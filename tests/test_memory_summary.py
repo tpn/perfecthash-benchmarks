@@ -55,6 +55,7 @@ class MemorySummaryTests(unittest.TestCase):
             self.assertEqual(first["memory_summary"], "")
             self.assertEqual(second["memory_summary"], "64 GiB DDR5-4800 (rated 6000)")
             self.assertEqual(second["memory_summary"], current["memory_summary"])
+            self.assertEqual(second["l3_summary"], current["l3_summary"])
             self.assertNotIn("memory_summary", legacy)
             self.assertNotIn("RAM ·", pages.row(1, legacy))
             row = pages.row(1, current)

@@ -73,7 +73,8 @@ capacity and a CPU name without the module details.
 
 Linux uses readable SMBIOS devices or EDAC for installed capacity. When
 unavailable, it estimates capacity from online blocks or `MemTotal`.
-Run normally without elevating privileges.
+Linux speeds require access to SMBIOS records and may be absent. Run
+without elevating privileges.
 macOS uses `hw.memsize` and System Information. Apple Silicon may report only
 capacity and type.
 

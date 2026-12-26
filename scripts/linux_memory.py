@@ -132,7 +132,11 @@ def linux_memory(run_text) -> dict:
             kind = re.sub(r"^(Registered|Unbuffered|Load-Reduced)-", "", kind)
             kind = kind.replace("Low-Power-", "LP").replace("High-bandwidth-memory-Gen", "HBM")
             modules.append({"type": normalize_type(kind)})
-    info = summarize_modules(modules, _total_bytes(installed if complete else 0))
-    if ranks or not complete:
+    total = _total_bytes(installed if complete else 0)
+    if not complete or installed != total:
+        # A subset of the controllers cannot establish host type or count.
+        return summarize_modules([], total)
+    info = summarize_modules(modules, total)
+    if ranks:
         info.pop("memory_populated_dimms", None)
     return info
