@@ -35,10 +35,8 @@ Follow your platform guide in `agents/` to ensure the machine has:
   - `rustc` / `cargo` (compiles the `AOT_Rust_Inline` specialized `#[inline]` tier — often the fastest tier on x86 AVX-512 and tied for fastest on Apple Silicon!)
   - `llvm` dev headers/libraries (`brew install llvm` on macOS, `llvm-18-dev` / `llvm-dev` on Ubuntu/Debian) for the `LLVM_MCJIT_*` online comparison tier (`RawDog` online SIMD JIT requires **zero** external dependencies and always runs).
 
-### Step 3 — Quiesce the System for Clean Single-Core Measurements
-- Ensure laptops are **plugged into AC power** (not Low Power Mode) and CPU load average is near idle (`uptime`).
-- Do **not** run heavy compiles, browsers playing video, or parallel agent jobs simultaneously during the ~3–6 minute timing window.
-- On heterogeneous big.LITTLE Linux systems (e.g., `Cortex-X925 + Cortex-A725`), run P-cores and E-cores as separate `--pin-cpu` + `--platform-slug` runs per [`agents/linux-arm64.md`](agents/linux-arm64.md).
+### Step 3 — Quiesce the System & Verify Core / RAM Telemetry
+Keep laptops plugged into AC power outside Low Power Mode, wait for CPU load average (`uptime`) to settle near idle, and avoid running heavy compiles, video playback, or parallel agent jobs during the 3–6 minute timing window. Preview hardware and memory detection first with `python3 scripts/normalize_slug.py --probe-json` (adding `--pin-cpu <id>` on Linux or `--pin-cpu <group:cpu>` on Windows). If `memory_configured_speed_mts` is below `memory_rated_speed_mts` (such as `4800` vs `6000` MT/s when a BIOS or CMOS reset left XMP/EXPO disabled), notify the user before publishing a baseline capture. On big.LITTLE ARM systems (`Cortex-X925 + Cortex-A725`), Intel Hybrid P/E desktops, or asymmetric dual-CCD AMD 3D V-Cache (`X3D`) CPUs (`asymmetric_l3: true`, `96 MiB` V-Cache CCD vs `32 MiB` Frequency CCD), confirm `--pin-cpu` targets the intended core or chiplet per the matching file in `agents/`.
 
 ### Step 4 — Run the Turnkey Low-Latency Benchmark Suite
 From the repository root, run (`--github-user` auto-detects from `gh api user -q .login` if omitted):
