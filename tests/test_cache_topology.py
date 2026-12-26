@@ -90,6 +90,10 @@ class WindowsTopologyTests(unittest.TestCase):
         self.assertEqual(pinned["l3_cache_bytes"], 32 * MIB)
         self.assertEqual(self.probe(records, "2:0"), dict(page_size_bytes=4096, physical_cpus=2))
 
+    def test_symmetric_unpinned(self):
+        records = cache(3, 32 * MIB, [(0, 0x0f)]) + cache(3, 32 * MIB, [(0, 0xf0)])
+        self.assertEqual(self.probe(records), dict(page_size_bytes=4096, l3_cache_bytes=64 * MIB))
+
     def test_unavailable_or_truncated(self):
         valid = cache(3, 32 * MIB, [(0, 1)])
         self.assertEqual(self.probe(valid, success=False), {"page_size_bytes": 4096})

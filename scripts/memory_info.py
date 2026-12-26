@@ -4,6 +4,7 @@
 import ctypes
 import json
 import re
+import sys
 
 MEMORY_TYPES = frozenset({
     "DDR3", "DDR4", "DDR5", "LPDDR3", "LPDDR4", "LPDDR4X", "LPDDR5", "LPDDR5X",
@@ -93,7 +94,7 @@ def _cim_command() -> str:
     for code in (26, 34):
         for pattern, scale in _GRADE_PATTERNS:
             regex = pattern.replace("{gen}", SMBIOS_TYPES[code][-1])
-            rules.append(f"if ($_.SMBIOSMemoryType -eq {code} -and $part -match '{regex}') "
+            rules.append(f"if (!$grade -and $_.SMBIOSMemoryType -eq {code} -and $part -match '{regex}') "
                          f"{{ $grade = [int]$Matches[1] * {scale} }}")
     return """
 $ErrorActionPreference = 'SilentlyContinue'
@@ -129,13 +130,27 @@ def _installed_bytes() -> int | None:
     return None
 
 
+def _processor_name() -> str:
+    """Preserve the brand and platform slug even when CIM times out."""
+    try:
+        import winreg
+
+        key = r"HARDWARE\DESCRIPTION\System\CentralProcessor\0"
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, key) as cpu:
+            value, _ = winreg.QueryValueEx(cpu, "ProcessorNameString")
+            return value.strip() if isinstance(value, str) else ""
+    except (ImportError, OSError):
+        return ""
+
+
 def windows_cim(run_text) -> dict:
     text = run_text(["powershell", "-NoProfile", "-NonInteractive", "-Command", _cim_command()])
     try:
         data = json.loads(text)
     except ValueError:
         data = {}
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) or not data:
+        print("Windows CIM unavailable. Processor and memory details may be incomplete.", file=sys.stderr)
         data = {}
     modules = []
     rows = data.get("Modules")
@@ -152,8 +167,9 @@ def windows_cim(run_text) -> dict:
     result = summarize_modules(modules, data.get("TotalPhysicalMemory"))
     if "memory_total_bytes" not in result and (total := _installed_bytes()):
         result["memory_total_bytes"] = total
-    if isinstance(data.get("Name"), str) and data["Name"].strip():
-        result["cpu_model"] = data["Name"].strip()
+    name = data["Name"].strip() if isinstance(data.get("Name"), str) else ""
+    if model := name or _processor_name():
+        result["cpu_model"] = model
     if mhz := _number(data.get("MaxClockSpeed"), 1, 100000):
         result["max_clock_mhz"] = mhz
     return result

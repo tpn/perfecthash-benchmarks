@@ -54,7 +54,7 @@ The preview reads topology without changing affinity.
 
 | Optional field in `hardware.json` | Meaning |
 | --- | --- |
-| `memory_total_bytes` | Installed capacity where available. OS estimates can exclude reserved memory. |
+| `memory_total_bytes` | Installed capacity where available. OS estimates can omit reserved memory or include partially populated blocks. |
 | `memory_type` | DDR3/4/5, LPDDR3/4/4X/5/5X, HBM/2/2e/3/3e or Unified. |
 | `memory_populated_dimms` | Populated modules or packages when distinguishable. Ranks and aggregate records do not establish a count. |
 | `memory_configured_speed_mts` | Configured transfer rate reported by the system, in MT/s. Conflicting rates are omitted. |
@@ -66,8 +66,14 @@ The preview reads topology without changing affinity.
 Windows queries CIM and processor group masks. With a pin, `l3_cache_bytes`
 can be 96 MiB on one chiplet and 32 MiB on another. Without a pin Windows
 reports their sum and reports L1 data and L2 sizes only when uniform.
-Linux uses readable SMBIOS memory devices or EDAC and estimates capacity
-from online blocks or `MemTotal`. Run normally without elevating privileges.
+The Windows `max_clock_mhz` field comes from CIM `MaxClockSpeed`, which
+can describe the base clock. Use the recorded sample frequencies to
+interpret timings. If CIM times out, Windows can still report installed
+capacity and a CPU name without the module details.
+
+Linux uses readable SMBIOS devices or EDAC for installed capacity. When
+unavailable, it estimates capacity from online blocks or `MemTotal`.
+Run normally without elevating privileges.
 macOS uses `hw.memsize` and System Information. Apple Silicon may report only
 capacity and type.
 

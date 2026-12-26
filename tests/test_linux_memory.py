@@ -53,6 +53,23 @@ class LinuxMemoryTests(unittest.TestCase):
         (linux.MEMORY / "block_size_bytes").write_text("80000000")
         self.assertEqual(linux._total_bytes(), 1000000 * 1024)
 
+    def test_online_blocks_straddle_mmio_hole(self):
+        # Two partially populated 2 GiB blocks make 64 GiB look like 66.
+        linux.MEMINFO.write_text(f"MemTotal: {63 << 20} kB")
+        for i in range(33):
+            path = linux.MEMORY / f"memory{i}"
+            path.mkdir(parents=True)
+            (path / "state").write_text("online")
+        (linux.MEMORY / "block_size_bytes").write_text("80000000")
+        self.assertEqual(linux._total_bytes(), 63 << 30)
+        for i in range(2):
+            path = linux.EDAC / "mc0" / f"rank{i}"
+            path.mkdir(parents=True)
+            (path / "size").write_text("32768")
+        self.assertEqual(linux.linux_memory(self.run), {"memory_total_bytes": 64 << 30})
+        (path / "size").unlink()
+        self.assertEqual(linux.linux_memory(self.run), {"memory_total_bytes": 63 << 30})
+
     def test_readable_type17(self):
         populated = device()
         populated[0x1a] = 2
@@ -79,6 +96,9 @@ class LinuxMemoryTests(unittest.TestCase):
         self.assertIsNone(module["speed"])
         self.assertIsNone(module["configured"])
         self.assertIsNone(linux._module(device(0xffff))["capacity"])
+        hbm = device()
+        hbm[0x12] = 0x24
+        self.assertEqual(linux._module(hbm)["type"], "HBM3")
         data = device(0x8004, 0xffff, 0xffff)
         data.extend(bytes(0x5c - len(data)))
         data[1] = len(data)
@@ -111,7 +131,13 @@ class LinuxMemoryTests(unittest.TestCase):
             (path / "dimm_mem_type").write_text("Registered-DDR5")
         info = linux.linux_memory(self.run)
         self.assertEqual((info["memory_type"], info["memory_populated_dimms"]), ("DDR5", 2))
+        for label, expected in (("Low-Power-DDR4-RAM", "LPDDR4"), ("Load-Reduced-DDR4-RAM", "DDR4"),
+                                ("High-bandwidth-memory-Gen2", "HBM2")):
+            for path in (linux.EDAC / "mc0").glob("dimm*"):
+                (path / "dimm_mem_type").write_text(label)
+            self.assertEqual(linux.linux_memory(self.run)["memory_type"], expected)
         for path in sorted((linux.EDAC / "mc0").glob("dimm*")):
+            (path / "dimm_mem_type").write_text("Registered-DDR5")
             path.rename(path.with_name("rank" + path.name[-1]))
         info = linux.linux_memory(self.run)
         self.assertEqual(info["memory_type"], "DDR5")

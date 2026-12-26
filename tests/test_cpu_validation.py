@@ -120,6 +120,11 @@ class CpuValidationTests(unittest.TestCase):
                 error = self.errors()
                 self.assertIn("hardware.json", error)
                 self.assertNotIn("private", error)
+        unpinned = {k: v for k, v in self.hw.items() if k != "cache_scope"}
+        with self.assertRaisesRegex(ValueError, "l3_cache_bytes"):
+            validator.validate_hardware(unpinned, "default")
+        unpinned["l3_cache_bytes"] = unpinned["l3_total_bytes"]
+        validator.validate_hardware(unpinned, "default")
         self.hw.pop("l3_total_bytes")
         self.assertIn("asymmetric_l3", self.errors())
 
@@ -127,8 +132,11 @@ class CpuValidationTests(unittest.TestCase):
         self.prepare()
         self.assertEqual(self.errors(), "")
         (self.run / "hardware.json").write_text('{"memory_type":"private","memory_type":"DDR4"}')
-        errors = validator.validate_run_dir(self.run, self.digest)
+        errors = validator.validate_run_dir(self.run, self.digest, data_root=self.run.parents[2])
         self.assertIn("duplicate hardware field", errors[0])
+        (self.run / "hardware.json").write_text("[]")
+        errors = validator.validate_run_dir(self.run, self.digest, data_root=self.run.parents[2])
+        self.assertIn("must be JSON objects", errors[0])
 
     def test_frequency_rejection_preserves_previous_run(self):
         destination = self.run

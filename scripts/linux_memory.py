@@ -7,7 +7,7 @@ import re
 import shutil
 
 from linux_cpu import read_linux_file
-from memory_info import summarize_modules, normalize_type, rated_from_part, smbios_type
+from memory_info import normalize_type, rated_from_part, smbios_type, summarize_modules
 
 DMI = Path("/sys/firmware/dmi/entries")
 EDAC = Path("/sys/devices/system/edac/mc")
@@ -15,9 +15,12 @@ MEMORY = Path("/sys/devices/system/memory")
 MEMINFO = Path("/proc/meminfo")
 
 
-def _total_bytes() -> int | None:
+def _total_bytes(edac_bytes: int = 0) -> int | None:
     match = re.search(r"^MemTotal:\s+(\d+) kB$", read_linux_file(MEMINFO), re.M)
     usable = int(match[1]) * 1024 if match else None
+    # EDAC sizes exclude address holes. Ignore partial controller coverage.
+    if edac_bytes and (not usable or usable <= edac_bytes <= usable * 1.2):
+        return edac_bytes
     try:
         block = int(read_linux_file(MEMORY / "block_size_bytes"), 16)
     except ValueError:
@@ -31,9 +34,9 @@ def _total_bytes() -> int | None:
             total += block
         elif state not in ("offline", "0"):
             return usable
-    # Blocks can span holes. Prefer usable RAM when the discrepancy is
-    # larger than a reasonable allowance for kernel and firmware reservations.
-    if usable and not usable <= total <= usable * 1.2:
+    # Online blocks can straddle MMIO holes. Fall back to usable RAM
+    # when the gap exceeds 20% or reaches a whole 2 GiB block.
+    if usable and (total < usable or total > usable * 1.2 or total - usable >= 2 << 30):
         return usable
     return total or usable
 
@@ -108,24 +111,28 @@ def _modules(run_text) -> list[dict]:
 
 
 def linux_memory(run_text) -> dict:
-    total = _total_bytes()
     modules = _modules(run_text)
     if modules:
-        return summarize_modules(modules, total)
+        return summarize_modules(modules, _total_bytes())
 
     # Some EDAC drivers identify ranks only. A DIMM can contain several.
-    count_known = True
+    complete = True
+    ranks = False
+    installed = 0
     for path in EDAC.glob("mc[0-9]*/*"):
         if not re.fullmatch(r"(dimm|rank)[0-9]+", path.name):
             continue
         size = read_linux_file(path / "size")
         if not size.isdigit():
-            count_known = False
+            complete = False
         elif int(size):
-            count_known &= path.name.startswith("dimm")
-            kind = read_linux_file(path / "dimm_mem_type").removeprefix("Registered-").removeprefix("Unbuffered-")
+            ranks |= path.name.startswith("rank")
+            installed += int(size) << 20
+            kind = read_linux_file(path / "dimm_mem_type").removesuffix("-RAM")
+            kind = re.sub(r"^(Registered|Unbuffered|Load-Reduced)-", "", kind)
+            kind = kind.replace("Low-Power-", "LP").replace("High-bandwidth-memory-Gen", "HBM")
             modules.append({"type": normalize_type(kind)})
-    info = summarize_modules(modules, total)
-    if not count_known:
+    info = summarize_modules(modules, _total_bytes(installed if complete else 0))
+    if ranks or not complete:
         info.pop("memory_populated_dimms", None)
     return info

@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import memory_info as memory  # noqa: E402
@@ -84,6 +84,7 @@ function Get-CimInstance($ClassName, $Property) {
                 self.assertNotIn("memory_rated_speed_mts", result)
                 self.assertNotIn("memory_configured_speed_mts", result)
 
+    @patch.dict(sys.modules, winreg=None)
     def test_vm_and_unavailable_cim(self):
         vm = dict(Modules=[], TotalPhysicalMemory=2 << 30)
         self.assertEqual(memory.windows_cim(lambda cmd: json.dumps(vm)), {"memory_total_bytes": 2 << 30})
@@ -98,9 +99,26 @@ function Get-CimInstance($ClassName, $Property) {
             dll.side_effect = OSError
             self.assertEqual(memory.windows_cim(lambda cmd: "malformed"), {})
 
+    def test_brand_survives_cim_timeout(self):
+        registry = MagicMock()
+        registry.QueryValueEx.return_value = (" AMD Ryzen 9 7950X3D ", 1)
+        with (patch.dict(sys.modules, winreg=registry), patch.object(memory, "_installed_bytes", return_value=None),
+              patch.object(slug.platform, "system", return_value="Windows"),
+              patch.object(slug.platform, "machine", return_value="AMD64"),
+              patch.object(slug, "windows_topology", return_value={}), redirect_stderr(StringIO()) as stderr,
+              patch.object(slug.subprocess, "check_output", side_effect=slug.subprocess.TimeoutExpired("probe", 3)) as ps):
+            info = slug.detect_hardware()
+            self.assertIn("CIM unavailable", stderr.getvalue())
+            self.assertEqual(ps.call_count, 1)
+            self.assertEqual(ps.call_args.kwargs["timeout"], 3)
+            self.assertEqual(info["cpu_model"], "AMD Ryzen 9 7950X3D")
+            self.assertEqual(info["platform_slug"], "amd-ryzen-9-7950x3d")
+            registry.QueryValueEx.side_effect = OSError
+            self.assertEqual(memory.windows_cim(lambda cmd: ""), {})
+
     def test_mixed_devices(self):
         mixed = memory.summarize_modules([dict(type="DDR4", configured=3200, speed=3200),
-                                       dict(type="DDR5", configured=4800, speed=5600)])
+                                          dict(type="DDR5", configured=4800, speed=5600)])
         self.assertEqual(mixed, {"memory_populated_dimms": 2, "memory_rated_speed_mts": 5600})
         overclocked = memory.summarize_modules([dict(configured=6400, speed=4800)])
         self.assertNotIn("memory_rated_speed_mts", overclocked)
