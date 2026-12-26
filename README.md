@@ -178,12 +178,38 @@ A dash marks a missing measurement.
 
 ---
 
-## CPU placement and frequency
+## CPU placement, frequency, cache slices, and memory telemetry
 
 Use `--pin-cpu 5` to keep the benchmark thread on logical processor 5
 on Linux or Windows. Windows also accepts a processor group, such as
 `--pin-cpu 1:2`. The [Windows guide](agents/windows-x64-arm64.md)
 covers HighQoS, a Windows-managed control run and an optional MHz floor.
+
+On Linux and Windows, `hardware.json` records `l1d_cache_bytes`,
+`l2_cache_bytes` and `l3_cache_bytes` for the pinned logical processor
+(`cache_scope`), or package-level totals when unpinned and per-core caches
+are uniform. On dual-CCD AMD 3D V-Cache processors (`7950X3D`, `7900X3D`,
+`9950X3D`, `9900X3D`) where one chiplet carries `96 MiB` L3 and the other
+carries `32 MiB` L3 at higher boost clocks, `hardware.json` sets
+`asymmetric_l3: true` alongside `l3_min_slice_bytes`, `l3_max_slice_bytes`
+and `l3_total_bytes`. Because this suite's `31K` and `100K` `Chm01` fixtures
+fit inside `1 MiB` L2, pinning to the higher-clocked `32 MiB` Frequency CCD
+typically lowers `31K`/`100K` lookup latency by `5–13%`, whereas pinning to
+the `96 MiB` 3D V-Cache CCD speeds up multi-MiB (`> 2 MiB`) tables that spill
+L2 into L3. Inspect `python3 scripts/normalize_slug.py --probe-json --pin-cpu <cpu>`
+before timing to confirm which L3 slice a logical processor uses.
+
+When unprivileged OS interfaces expose memory inventory (`Win32_PhysicalMemory`
+on Windows, readable SMBIOS Type 17 / EDAC / `MemTotal` on Linux, and
+`hw.memsize` / `SPMemoryDataType` on macOS), `hardware.json` also records
+public-safe capacity and speed fields (`memory_total_bytes`, `memory_type`,
+`memory_populated_dimms`, `memory_configured_speed_mts` and
+`memory_rated_speed_mts`), omitting module serial and part numbers. If
+`memory_configured_speed_mts < memory_rated_speed_mts` (for example, a
+`DDR5-6000` kit trained at JEDEC `4800 MT/s` after a power cycle or CMOS
+reset left XMP/EXPO disabled), `scripts/run_benchmark.py` prints a warning to
+`stderr` before timing begins, and the Pages run-detail view displays both the
+configured and rated transfer rates.
 
 Each Linux and Windows driver records the CPU and reported frequency
 before and after each sample, outside the timer. The arrays in
