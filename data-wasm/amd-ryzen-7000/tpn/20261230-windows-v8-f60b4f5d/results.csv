@@ -1,0 +1,16 @@
+cpu,os,fixture,n,graph,bits,hash,elements,contract,tier,width,isa,samples,queries,ns_per_key,q1_ns_per_key,q3_ns_per_key,min_ns_per_key,gkeys_per_s
+AMD Ryzen 7000,Windows,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,throughput,AOT_WASM_SIMD128,4,wasm-simd128,7,67108864,1.425000,1.422000,1.433000,1.416000,0.701754
+AMD Ryzen 7000,Windows,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,latency,AOT_WASM_SIMD128,4,wasm-simd128,7,6291456,8.917000,8.782000,8.988000,8.742000,0.112145
+AMD Ryzen 7000,Windows,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,throughput,RawDog_WASM_SIMD128,4,wasm-simd128,7,100663296,0.745000,0.744000,0.746000,0.743000,1.342282
+AMD Ryzen 7000,Windows,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,throughput,RawDog_WASM_Scalar,1,wasm32,7,33554432,1.809000,1.799000,1.813000,1.788000,0.552792
+AMD Ryzen 7000,Windows,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,latency,RawDog_WASM_Scalar,1,wasm32,7,6291456,8.774000,8.718000,8.877000,8.694000,0.113973
+AMD Ryzen 7000,Windows,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,throughput,Generic_WASM_Chm01,1,wasm32,7,33554432,1.851000,1.848000,1.852000,1.845000,0.540249
+AMD Ryzen 7000,Windows,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,latency,Generic_WASM_Chm01,1,wasm32,7,6291456,9.044000,9.036000,9.108000,9.028000,0.110571
+AMD Ryzen 7000,Windows,hologram-31016,31016,CompactPilot,32,SplitMix64Pilot,8616,throughput,CompactPilot_WASM,1,wasm32,7,16777216,6.175000,6.151000,6.196000,6.133000,0.161943
+AMD Ryzen 7000,Windows,hologram-31016,31016,CompactPilot,32,SplitMix64Pilot,8616,latency,CompactPilot_WASM,1,wasm32,7,4194304,14.210000,14.138000,14.246000,14.091000,0.070373
+AMD Ryzen 7000,Windows,hologram-31016,31016,LinearProbe50,32,Fibonacci,65536,throughput,Baseline_WASM_FlatHash,1,wasm32,7,25165824,3.306000,3.294000,3.316000,3.290000,0.302480
+AMD Ryzen 7000,Windows,hologram-31016,31016,LinearProbe50,32,Fibonacci,65536,latency,Baseline_WASM_FlatHash,1,wasm32,7,4194304,12.159000,12.159000,12.422000,12.088000,0.082244
+AMD Ryzen 7000,Windows,hologram-31016,31016,SortedArray,32,LowerBound,31016,throughput,Baseline_WASM_BinarySearch,1,wasm32,7,4194304,18.692000,18.430000,18.823000,18.382000,0.053499
+AMD Ryzen 7000,Windows,hologram-31016,31016,SortedArray,32,LowerBound,31016,latency,Baseline_WASM_BinarySearch,1,wasm32,7,1572864,38.592000,38.020000,39.387000,37.956000,0.025912
+AMD Ryzen 7000,Windows,hologram-31016,31016,JSMap,32,EngineHash,31016,throughput,Baseline_JS_Map,1,JS,7,2097152,32.043000,31.853000,32.282000,31.710000,0.031208
+AMD Ryzen 7000,Windows,hologram-31016,31016,JSMap,32,EngineHash,31016,latency,Baseline_JS_Map,1,JS,7,1048576,45.395000,45.156000,45.919000,44.918000,0.022029

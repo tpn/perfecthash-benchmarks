@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "platform_slug": "amd-ryzen-7000",
+  "device_display": "AMD Ryzen 7000",
+  "os": "Windows",
+  "browser_engine": "Edge (V8)",
+  "hardware_concurrency": 64,
+  "wasm_simd128": true,
+  "cross_origin_isolated": false,
+  "screen_logical": "1920x1080",
+  "device_pixel_ratio": 2,
+  "webgl_renderer_hint": "NVIDIA",
+  "ua_platform_hint": "Windows",
+  "ua_model_hint": null,
+  "plausibility_flags": []
+}
