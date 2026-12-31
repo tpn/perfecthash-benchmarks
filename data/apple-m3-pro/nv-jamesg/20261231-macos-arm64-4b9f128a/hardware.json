@@ -1,0 +1,15 @@
+{
+  "platform_slug": "apple-m3-pro",
+  "cpu_model": "Apple M3 Pro",
+  "os": "macOS",
+  "arch": "arm64",
+  "logical_cpus": 11,
+  "physical_cpus": 11,
+  "performance_cores": 5,
+  "efficiency_cores": 6,
+  "l1d_cache_bytes": 131072,
+  "l2_cache_bytes": 16777216,
+  "page_size_bytes": 16384,
+  "memory_total_bytes": 38654705664,
+  "memory_type": "LPDDR5"
+}
