@@ -1,0 +1,14 @@
+{
+  "platform_slug": "apple-m4-pro",
+  "cpu_model": "Apple M4 Pro",
+  "os": "macOS",
+  "arch": "arm64",
+  "logical_cpus": 12,
+  "physical_cpus": 12,
+  "performance_cores": 8,
+  "efficiency_cores": 4,
+  "l1d_cache_bytes": 131072,
+  "l2_cache_bytes": 16777216,
+  "page_size_bytes": 16384,
+  "memory_total_bytes": 25769803776
+}
