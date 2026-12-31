@@ -1,0 +1,16 @@
+cpu,os,fixture,n,graph,bits,hash,elements,contract,tier,width,isa,samples,queries,ns_per_key,q1_ns_per_key,q3_ns_per_key,min_ns_per_key,gkeys_per_s
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,throughput,AOT_WASM_SIMD128,4,wasm-simd128,7,16777216,5.305000,5.272000,5.382000,5.263000,0.188501
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,latency,AOT_WASM_SIMD128,4,wasm-simd128,7,2621440,20.370000,20.332000,21.057000,20.294000,0.049092
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,throughput,RawDog_WASM_SIMD128,4,wasm-simd128,7,25165824,3.008000,3.002000,3.022000,2.996000,0.332447
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,throughput,RawDog_WASM_Scalar,1,wasm32,7,25165824,2.853000,2.853000,2.861000,2.849000,0.350508
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,latency,RawDog_WASM_Scalar,1,wasm32,7,2097152,20.075000,19.956000,20.504000,19.836000,0.049813
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,throughput,Generic_WASM_Chm01,1,wasm32,7,16777216,5.865000,5.865000,5.865000,5.859000,0.170503
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,FastRange,16,XorShiftMultiplyRX,65152,latency,Generic_WASM_Chm01,1,wasm32,7,2097152,20.456000,20.432000,21.124000,20.361000,0.048885
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,CompactPilot,32,SplitMix64Pilot,8616,throughput,CompactPilot_WASM,1,wasm32,7,4194304,16.379000,16.367000,16.391000,16.332000,0.061054
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,CompactPilot,32,SplitMix64Pilot,8616,latency,CompactPilot_WASM,1,wasm32,7,1572864,31.153000,31.090000,31.185000,31.090000,0.032100
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,LinearProbe50,32,Fibonacci,65536,throughput,Baseline_WASM_FlatHash,1,wasm32,7,6291456,12.207000,12.159000,12.445000,12.128000,0.081920
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,LinearProbe50,32,Fibonacci,65536,latency,Baseline_WASM_FlatHash,1,wasm32,7,1572864,40.372000,40.372000,42.470000,40.309000,0.024770
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,SortedArray,32,LowerBound,31016,throughput,Baseline_WASM_BinarySearch,1,wasm32,7,1572864,49.909000,49.814000,49.909000,49.718000,0.020036
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,SortedArray,32,LowerBound,31016,latency,Baseline_WASM_BinarySearch,1,wasm32,7,524288,94.414000,94.223000,95.177000,94.032000,0.010592
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,JSMap,32,EngineHash,31016,throughput,Baseline_JS_Map,1,JS,7,1048576,82.016000,81.491000,95.177000,79.536000,0.012193
+NVIDIA DGX Station (Intel Xeon E5-2698 v4),Linux,hologram-31016,31016,JSMap,32,EngineHash,31016,latency,Baseline_JS_Map,1,JS,7,458752,112.479000,111.825000,117.057000,111.389000,0.008891

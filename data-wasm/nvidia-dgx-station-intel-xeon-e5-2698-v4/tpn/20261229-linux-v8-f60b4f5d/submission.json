@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0.0",
+  "platform_slug": "nvidia-dgx-station-intel-xeon-e5-2698-v4",
+  "device_display": "NVIDIA DGX Station (Intel Xeon E5-2698 v4)",
+  "os": "Linux",
+  "browser_engine": "Chromium (V8)",
+  "track": "wasm",
+  "device_category": "desktop",
+  "github_user": "tpn",
+  "github_user_id": 629986,
+  "submitted_utc": "2026-12-29T23:43:26Z",
+  "perfecthash_commit": "f60b4f5d2862e554b1044d946a28110a7249755f",
+  "dataset_id": "hologram-31016",
+  "number_of_keys": 31016,
+  "key_bits": 32,
+  "preset_id": "standard",
+  "layout_id": "fastrange",
+  "primary_hash": "XorShiftMultiplyRX",
+  "simd128": true,
+  "oracle_verified": true,
+  "edge_challenge_verified": true,
+  "chm_table": {
+    "hash_name": "XorShiftMultiplyRX",
+    "number_of_table_elements": 65152,
+    "bank1_elements": 32576,
+    "bank2_elements": 32576,
+    "bits_per_key": 33.61,
+    "seeds": [
+      3461611215,
+      3725978293,
+      793879,
+      0,
+      0
+    ]
+  }
+}
