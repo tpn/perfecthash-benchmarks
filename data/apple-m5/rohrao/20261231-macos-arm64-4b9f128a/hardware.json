@@ -1,0 +1,15 @@
+{
+  "platform_slug": "apple-m5",
+  "cpu_model": "Apple M5",
+  "os": "macOS",
+  "arch": "arm64",
+  "logical_cpus": 10,
+  "physical_cpus": 10,
+  "performance_cores": 4,
+  "efficiency_cores": 6,
+  "l1d_cache_bytes": 131072,
+  "l2_cache_bytes": 16777216,
+  "page_size_bytes": 16384,
+  "memory_total_bytes": 25769803776,
+  "memory_type": "LPDDR5"
+}

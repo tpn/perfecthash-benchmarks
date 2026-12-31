@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "platform_slug": "apple-m5",
+  "cpu_display": "Apple M5",
+  "os": "macOS",
+  "arch": "arm64",
+  "affinity": "default",
+  "github_user": "rohrao",
+  "submitted_utc": "2026-12-31T18:09:17Z",
+  "perfecthash_commit": "4b9f128ae7c4578dacff03708f8b33682287d42c",
+  "perfecthash_short_commit": "4b9f128a",
+  "perfecthash_applied_patches": [],
+  "benchmarks_repo_commit": "03623c53759c2a15b3927b36fe3084066002574f",
+  "manifest_sha256": "81a70af4852193c36fa0b804c79d3ca028c27e2101f2b2ff00e866e3512c5795",
+  "cxx_compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
+  "rust_compiler": null,
+  "llvm_mcjit_enabled": false,
+  "measured_rows": 610,
+  "neon_dispatch_protocol": "rawdog-calls-v1"
+}
