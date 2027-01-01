@@ -1,0 +1,23 @@
+{
+  "platform_slug": "amd-ryzen-9-7950x3d-vcache",
+  "cpu_model": "AMD Ryzen 9 7950X3D (3D V-Cache)",
+  "os": "Windows",
+  "arch": "amd64",
+  "logical_cpus": 32,
+  "memory_total_bytes": 68719476736,
+  "memory_populated_dimms": 2,
+  "memory_type": "DDR5",
+  "memory_configured_speed_mts": 6000,
+  "memory_rated_speed_mts": 6000,
+  "max_clock_mhz": 4201,
+  "page_size_bytes": 4096,
+  "asymmetric_l3": true,
+  "l3_min_slice_bytes": 33554432,
+  "l3_max_slice_bytes": 100663296,
+  "l3_total_bytes": 134217728,
+  "physical_cpus": 16,
+  "l1d_cache_bytes": 32768,
+  "cache_scope": "Windows cache records for the pinned logical processor",
+  "l2_cache_bytes": 1048576,
+  "l3_cache_bytes": 100663296
+}
