@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "platform_slug": "amd-ryzen-9-7950x3d-vcache",
+  "cpu_display": "AMD Ryzen 9 7950X3D (3D V-Cache)",
+  "os": "Windows",
+  "arch": "amd64",
+  "affinity": "0:10",
+  "github_user": "tpn",
+  "submitted_utc": "2026-12-26T19:48:52Z",
+  "perfecthash_commit": "61cba69366dcb3857cc73b83f55fb603b8afcc25",
+  "perfecthash_short_commit": "61cba693",
+  "perfecthash_applied_patches": [],
+  "benchmarks_repo_commit": null,
+  "manifest_sha256": "81a70af4852193c36fa0b804c79d3ca028c27e2101f2b2ff00e866e3512c5795",
+  "cxx_compiler": "clang version 19.1.5",
+  "rust_compiler": null,
+  "llvm_mcjit_enabled": false,
+  "measured_rows": 655
+}
